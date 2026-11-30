@@ -5,8 +5,11 @@ package com.proximity.app.utils
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
 object PermissionChecker {
@@ -27,12 +30,17 @@ object PermissionChecker {
     }
 
     fun areCorePermissionsGranted(context: Context): Boolean {
-        val essential = listOf(
+        val essential = mutableListOf(
             Manifest.permission.CALL_PHONE,
             Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.ANSWER_PHONE_CALLS,
             Manifest.permission.CAMERA,
+            Manifest.permission.READ_CONTACTS,
             Manifest.permission.RECEIVE_SMS
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            essential.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
         return essential.all { isGranted(context, it) }
     }
 
@@ -61,8 +69,21 @@ object PermissionChecker {
 
     fun canDrawOverlays(context: Context): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            android.provider.Settings.canDrawOverlays(context)
+            Settings.canDrawOverlays(context)
         } else {
             true
         }
+
+    fun shouldShowRationale(context: Context, permission: String): Boolean =
+        (context as? android.app.Activity)?.let {
+            ActivityCompat.shouldShowRequestPermissionRationale(it, permission)
+        } ?: false
+
+    fun openAppSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        val uri = android.net.Uri.fromParts("package", context.packageName, null)
+        intent.data = uri
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
 }

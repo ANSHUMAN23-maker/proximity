@@ -133,6 +133,12 @@ fun PayContactTwoStepFlow(
     ) { granted ->
         if (granted) {
             showContactPicker = true
+        } else {
+            Toast.makeText(
+                context,
+                R.string.contacts_rationale_body,
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 

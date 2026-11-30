@@ -181,7 +181,15 @@ fun HomeDashboardContent(
 
     val notifPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { _ -> }
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(
+                context,
+                R.string.notification_permission_denied,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     fun promptBestEffortNotificationsOnce() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&

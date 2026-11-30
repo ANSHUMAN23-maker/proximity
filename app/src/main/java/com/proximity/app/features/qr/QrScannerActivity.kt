@@ -265,10 +265,14 @@ fun QrScannerAndUssdFlow(
         hasCameraPermission = granted
     }
 
-    LaunchedEffect(Unit) {
-        if (!hasCameraPermission) {
-            cameraPermLauncher.launch(Manifest.permission.CAMERA)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && !hasCameraPermission) {
+                cameraPermLauncher.launch(Manifest.permission.CAMERA)
+            }
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     var lockedQr by remember { mutableStateOf<QrCodeDecoder.DecodeResult.Success?>(null) }

@@ -294,4 +294,5 @@
     <string name="upi123_notification_body">Payment to %1$s (₹%2$s) — return to Proximity to complete</string>
     <string name="upi123_notification_channel_name">UPI 123Pay Processing</string>
     <string name="upi123_notification_channel_desc">Full-screen notification for UPI 123Pay payment processing</string>
+    <string name="notification_permission_denied">Notifications permission is required to receive payment receipts and transaction updates</string>
 </resources>

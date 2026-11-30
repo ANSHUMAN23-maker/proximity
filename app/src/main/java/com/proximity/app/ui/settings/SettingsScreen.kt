@@ -85,6 +85,7 @@ import com.proximity.app.ui.components.AnimatedBackground
 import com.proximity.app.ui.components.BrandedHeaderLockup
 import com.proximity.app.ui.components.GlassCard
 import com.proximity.app.ui.components.OperatorLogoBadge
+import com.proximity.app.ui.components.PermissionDialog
 import com.proximity.app.utils.PermissionChecker
 
 class SettingsScreen : ComponentActivity() {
@@ -116,6 +117,16 @@ fun SettingsContent() {
 
     var showBankPicker by remember { mutableStateOf(false) }
     var showSimPicker by remember { mutableStateOf(false) }
+    var showPhoneRationale by remember { mutableStateOf(false) }
+    var showCameraRationale by remember { mutableStateOf(false) }
+    var showSmsRationale by remember { mutableStateOf(false) }
+    var showContactsRationale by remember { mutableStateOf(false) }
+    var showNotifRationale by remember { mutableStateOf(false) }
+    var pendingPhonePermissions by remember { mutableStateOf<Array<String>?>(null) }
+    var pendingCameraPermission by remember { mutableStateOf<String?>(null) }
+    var pendingSmsPermission by remember { mutableStateOf<String?>(null) }
+    var pendingContactsPermission by remember { mutableStateOf<String?>(null) }
+    var pendingNotifPermission by remember { mutableStateOf<String?>(null) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
 
     DisposableEffect(lifecycleOwner) {
@@ -130,7 +141,16 @@ fun SettingsContent() {
 
     val permLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) {
+    ) { results ->
+        val allGranted = results.values.all { it }
+        val anyDenied = results.values.any { !it }
+        if (anyDenied && !allGranted) {
+            val denied = results.filter { !it.value }.keys
+            val needsSettings = denied.any { !PermissionChecker.shouldShowRationale(context, it) }
+            if (needsSettings) {
+                PermissionChecker.openAppSettings(context)
+            }
+        }
         refreshTrigger++
     }
 
@@ -332,12 +352,17 @@ fun SettingsContent() {
                     title = stringResource(id = R.string.settings_perm_phone),
                     granted = phoneGranted,
                     onGrantClick = {
-                        permLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.CALL_PHONE,
-                                Manifest.permission.READ_PHONE_STATE
-                            )
+                        val perms = arrayOf(
+                            Manifest.permission.CALL_PHONE,
+                            Manifest.permission.READ_PHONE_STATE
                         )
+                        val needsRationale = perms.any { PermissionChecker.shouldShowRationale(context, it) }
+                        if (needsRationale) {
+                            pendingPhonePermissions = perms
+                            showPhoneRationale = true
+                        } else {
+                            permLauncher.launch(perms)
+                        }
                     }
                 )
                 HorizontalDivider(color = visuals.outline.copy(alpha = 0.25f))
@@ -346,7 +371,13 @@ fun SettingsContent() {
                     title = stringResource(id = R.string.settings_perm_camera),
                     granted = cameraGranted,
                     onGrantClick = {
-                        permLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+                        val perm = Manifest.permission.CAMERA
+                        if (PermissionChecker.shouldShowRationale(context, perm)) {
+                            pendingCameraPermission = perm
+                            showCameraRationale = true
+                        } else {
+                            permLauncher.launch(arrayOf(perm))
+                        }
                     }
                 )
                 HorizontalDivider(color = visuals.outline.copy(alpha = 0.25f))
@@ -355,7 +386,13 @@ fun SettingsContent() {
                     title = stringResource(id = R.string.settings_perm_sms),
                     granted = smsGranted,
                     onGrantClick = {
-                        permLauncher.launch(arrayOf(Manifest.permission.RECEIVE_SMS))
+                        val perm = Manifest.permission.RECEIVE_SMS
+                        if (PermissionChecker.shouldShowRationale(context, perm)) {
+                            pendingSmsPermission = perm
+                            showSmsRationale = true
+                        } else {
+                            permLauncher.launch(arrayOf(perm))
+                        }
                     }
                 )
                 HorizontalDivider(color = visuals.outline.copy(alpha = 0.25f))
@@ -364,7 +401,13 @@ fun SettingsContent() {
                     title = stringResource(id = R.string.settings_perm_contacts),
                     granted = contactsGranted,
                     onGrantClick = {
-                        permLauncher.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+                        val perm = Manifest.permission.READ_CONTACTS
+                        if (PermissionChecker.shouldShowRationale(context, perm)) {
+                            pendingContactsPermission = perm
+                            showContactsRationale = true
+                        } else {
+                            permLauncher.launch(arrayOf(perm))
+                        }
                     }
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -374,10 +417,108 @@ fun SettingsContent() {
                         title = stringResource(id = R.string.settings_perm_notifications),
                         granted = notifGranted,
                         onGrantClick = {
-                            permLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                            val perm = Manifest.permission.POST_NOTIFICATIONS
+                            if (PermissionChecker.shouldShowRationale(context, perm)) {
+                                pendingNotifPermission = perm
+                                showNotifRationale = true
+                            } else {
+                                permLauncher.launch(arrayOf(perm))
+                            }
                         }
                     )
                 }
+            }
+        }
+
+        AnimatedVisibility(visible = showPhoneRationale) {
+            PermissionDialog(
+                title = stringResource(id = R.string.settings_perm_phone),
+                body = stringResource(id = R.string.setup_perm_phone_desc),
+                onConfirm = {
+                    showPhoneRationale = false
+                    pendingPhonePermissions?.let { perms ->
+                        permLauncher.launch(perms)
+                        pendingPhonePermissions = null
+                    }
+                },
+                onDismiss = {
+                    showPhoneRationale = false
+                    pendingPhonePermissions = null
+                }
+            )
+        }
+
+        AnimatedVisibility(visible = showCameraRationale) {
+            PermissionDialog(
+                title = stringResource(id = R.string.settings_perm_camera),
+                body = stringResource(id = R.string.setup_perm_camera_desc),
+                onConfirm = {
+                    showCameraRationale = false
+                    pendingCameraPermission?.let { perm ->
+                        permLauncher.launch(arrayOf(perm))
+                        pendingCameraPermission = null
+                    }
+                },
+                onDismiss = {
+                    showCameraRationale = false
+                    pendingCameraPermission = null
+                }
+            )
+        }
+
+        AnimatedVisibility(visible = showSmsRationale) {
+            PermissionDialog(
+                title = stringResource(id = R.string.settings_perm_sms),
+                body = stringResource(id = R.string.setup_perm_sms_desc),
+                onConfirm = {
+                    showSmsRationale = false
+                    pendingSmsPermission?.let { perm ->
+                        permLauncher.launch(arrayOf(perm))
+                        pendingSmsPermission = null
+                    }
+                },
+                onDismiss = {
+                    showSmsRationale = false
+                    pendingSmsPermission = null
+                }
+            )
+        }
+
+        AnimatedVisibility(visible = showContactsRationale) {
+            PermissionDialog(
+                title = stringResource(id = R.string.settings_perm_contacts),
+                body = stringResource(id = R.string.setup_perm_contacts_desc),
+                onConfirm = {
+                    showContactsRationale = false
+                    pendingContactsPermission?.let { perm ->
+                        permLauncher.launch(arrayOf(perm))
+                        pendingContactsPermission = null
+                    }
+                },
+                onDismiss = {
+                    showContactsRationale = false
+                    pendingContactsPermission = null
+                }
+            )
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            AnimatedVisibility(visible = showNotifRationale) {
+                PermissionDialog(
+                    title = stringResource(id = R.string.settings_perm_notifications),
+                    body = stringResource(id = R.string.setup_perm_notifications_desc),
+                    onConfirm = {
+                        showNotifRationale = false
+                        pendingNotifPermission?.let { perm ->
+                            permLauncher.launch(arrayOf(perm))
+                            pendingNotifPermission = null
+                        }
+                    },
+                    onDismiss = {
+                        showNotifRationale = false
+                        pendingNotifPermission = null
+                    }
+                )
             }
         }
 
