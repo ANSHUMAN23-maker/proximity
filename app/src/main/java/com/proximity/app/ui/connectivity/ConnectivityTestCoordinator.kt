@@ -1,13 +1,11 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.connectivity
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
+import com.proximity.app.R
 import com.proximity.app.accessibility.UssdDialogReaderService
-import com.proximity.app.constants.AppLimits
 import com.proximity.app.data.UserPreferencesStore
 
 class ConnectivityTestCoordinator(private val preferencesStore: UserPreferencesStore) {
@@ -36,20 +34,20 @@ class ConnectivityTestCoordinator(private val preferencesStore: UserPreferencesS
     }
 
     fun dialUpi123Test(context: Context) {
-        val ivrNumber = if (preferencesStore.settingsFlow.value.isJioPrimarySim) {
-            AppLimits.UPI123_JIO_IVR_NUMBER
-        } else {
-            AppLimits.UPI123_IVR_NUMBER
-        }
-        dialUriSafely(context, "tel:$ivrNumber")
+        dialUriSafely(context, "tel:${preferencesStore.settingsFlow.value.upi123IvrNumber}")
     }
 
     private fun dialUriSafely(context: Context, uriStr: String) {
         try {
             context.startActivity(Intent(Intent.ACTION_CALL, Uri.parse(uriStr)))
         } catch (_: SecurityException) {
-            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(uriStr)))
+            try {
+                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(uriStr)))
+            } catch (_: Exception) {
+                Toast.makeText(context, R.string.error_no_dialer_app, Toast.LENGTH_SHORT).show()
+            }
         } catch (_: Exception) {
+            Toast.makeText(context, R.string.error_no_dialer_app, Toast.LENGTH_SHORT).show()
         }
     }
 }

@@ -1,13 +1,12 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.settings
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -41,11 +40,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -71,12 +74,12 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.proximity.app.AppCore
 import com.proximity.app.BuildConfig
 import com.proximity.app.R
 import com.proximity.app.accessibility.UssdDialogReaderService
 import com.proximity.app.data.BankCatalog
 import com.proximity.app.data.OperatorCatalog
+import com.proximity.app.dependency.appServices
 import com.proximity.app.theme.AppTheme
 import com.proximity.app.theme.ColorTokens
 import com.proximity.app.theme.LocalAppVisuals
@@ -86,6 +89,9 @@ import com.proximity.app.ui.components.BrandedHeaderLockup
 import com.proximity.app.ui.components.GlassCard
 import com.proximity.app.ui.components.OperatorLogoBadge
 import com.proximity.app.ui.components.PermissionDialog
+import com.proximity.app.ui.faq.FaqScreen
+import com.proximity.app.ui.terms.PrivacyPolicyScreen
+import com.proximity.app.ui.terms.TermsScreen
 import com.proximity.app.utils.PermissionChecker
 
 class SettingsScreen : ComponentActivity() {
@@ -93,10 +99,10 @@ class SettingsScreen : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val app = application as AppCore
+        val services = appServices()
 
         setContent {
-            val settings by app.services.preferencesStore.settingsFlow.collectAsState()
+            val settings by services.preferencesStore.settingsFlow.collectAsState()
             AppTheme(settings = settings) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     AnimatedBackground(modifier = Modifier.fillMaxSize())
@@ -112,8 +118,8 @@ fun SettingsContent() {
     val context = LocalContext.current
     val visuals = LocalAppVisuals.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val app = context.applicationContext as AppCore
-    val settings by app.services.preferencesStore.settingsFlow.collectAsState()
+    val services = remember(context) { context.appServices() }
+    val settings by services.preferencesStore.settingsFlow.collectAsState()
 
     var showBankPicker by remember { mutableStateOf(false) }
     var showSimPicker by remember { mutableStateOf(false) }
@@ -127,6 +133,7 @@ fun SettingsContent() {
     var pendingSmsPermission by remember { mutableStateOf<String?>(null) }
     var pendingContactsPermission by remember { mutableStateOf<String?>(null) }
     var pendingNotifPermission by remember { mutableStateOf<String?>(null) }
+    var showAccessibilityDisclosure by remember { mutableStateOf(false) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
 
     DisposableEffect(lifecycleOwner) {
@@ -269,7 +276,7 @@ fun SettingsContent() {
                                     selected = selected,
                                     role = Role.RadioButton,
                                     onClick = {
-                                        app.services.preferencesStore.update { it.copy(themeMode = mode) }
+                                        services.preferencesStore.update { it.copy(themeMode = mode) }
                                     }
                                 )
                                 .padding(vertical = 8.dp),
@@ -297,7 +304,7 @@ fun SettingsContent() {
                             subtitle = stringResource(id = R.string.settings_oled_black_sub),
                             checked = settings.pureBlackEnabled,
                             onCheckedChange = { enabled ->
-                                app.services.preferencesStore.update { it.copy(pureBlackEnabled = enabled) }
+                                services.preferencesStore.update { it.copy(pureBlackEnabled = enabled) }
                             }
                         )
                     }
@@ -313,7 +320,7 @@ fun SettingsContent() {
                     subtitle = stringResource(id = R.string.settings_liquid_glass_sub),
                     checked = settings.liquidGlassEnabled,
                     onCheckedChange = { enabled ->
-                        app.services.preferencesStore.update { it.copy(liquidGlassEnabled = enabled) }
+                        services.preferencesStore.update { it.copy(liquidGlassEnabled = enabled) }
                     }
                 )
 
@@ -327,10 +334,10 @@ fun SettingsContent() {
                     subtitle = stringResource(id = R.string.settings_ussd_accessibility_sub),
                     checked = accessibilityActive,
                     onCheckedChange = { enabled ->
-                        app.services.preferencesStore.update { it.copy(ussdAccessibilityPrefEnabled = enabled) }
                         if (enabled && !UssdDialogReaderService.isAccessibilityEnabled(context)) {
-                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            showAccessibilityDisclosure = true
                         } else if (!enabled) {
+                            services.preferencesStore.update { it.copy(ussdAccessibilityPrefEnabled = false) }
                             UssdDialogReaderService.disableService()
                             refreshTrigger++
                         }
@@ -543,6 +550,48 @@ fun SettingsContent() {
                     value = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
                     onClick = null
                 )
+                HorizontalDivider(color = visuals.outline.copy(alpha = 0.25f))
+                SettingsActionRow(
+                    icon = Icons.Default.Info,
+                    title = stringResource(id = R.string.settings_about_privacy),
+                    value = stringResource(id = R.string.settings_about_view),
+                    onClick = {
+                        context.startActivity(Intent(context, PrivacyPolicyScreen::class.java))
+                    }
+                )
+                HorizontalDivider(color = visuals.outline.copy(alpha = 0.25f))
+                SettingsActionRow(
+                    icon = Icons.Default.Info,
+                    title = stringResource(id = R.string.settings_about_terms),
+                    value = stringResource(id = R.string.settings_about_view),
+                    onClick = {
+                        context.startActivity(Intent(context, TermsScreen::class.java))
+                    }
+                )
+                HorizontalDivider(color = visuals.outline.copy(alpha = 0.25f))
+                SettingsActionRow(
+                    iconRes = R.drawable.ic_question_circle,
+                    title = stringResource(id = R.string.settings_about_faq),
+                    value = stringResource(id = R.string.settings_about_view),
+                    onClick = {
+                        context.startActivity(Intent(context, FaqScreen::class.java))
+                    }
+                )
+                HorizontalDivider(color = visuals.outline.copy(alpha = 0.25f))
+                SettingsActionRow(
+                    icon = Icons.Default.Info,
+                    title = stringResource(id = R.string.settings_about_support),
+                    value = stringResource(id = R.string.settings_support_email),
+                    onClick = {
+                        val email = context.getString(R.string.settings_support_email)
+                        val emailIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email"))
+                        try {
+                            context.startActivity(emailIntent)
+                        } catch (_: Exception) {
+                            Toast.makeText(context, email, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
             }
         }
 
@@ -570,7 +619,7 @@ fun SettingsContent() {
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
-                                    app.services.preferencesStore.update { it.copy(selectedBankId = bank.id) }
+                                    services.preferencesStore.update { it.copy(selectedBankId = bank.id) }
                                     showBankPicker = false
                                 }
                                 .padding(vertical = 10.dp, horizontal = 8.dp),
@@ -587,6 +636,49 @@ fun SettingsContent() {
                 }
             }
         }
+    }
+
+    if (showAccessibilityDisclosure) {
+        AlertDialog(
+            onDismissRequest = { showAccessibilityDisclosure = false },
+            containerColor = visuals.highSurface,
+            title = {
+                Text(
+                    text = stringResource(id = R.string.accessibility_modal_title),
+                    fontWeight = FontWeight.Bold,
+                    color = visuals.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(id = R.string.accessibility_modal_body),
+                    color = visuals.textSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showAccessibilityDisclosure = false
+                        services.preferencesStore.update { it.copy(ussdAccessibilityPrefEnabled = true) }
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = ColorTokens.BrandTeal)
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.accessibility_enable_settings),
+                        color = Color.White
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAccessibilityDisclosure = false }) {
+                    Text(
+                        text = stringResource(id = R.string.action_cancel),
+                        color = visuals.textSecondary
+                    )
+                }
+            }
+        )
     }
 
     if (showSimPicker) {
@@ -612,13 +704,7 @@ fun SettingsContent() {
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable {
-                                    app.services.preferencesStore.update {
-                                        it.copy(
-                                            primarySimCarrierId = operator.id,
-                                            selectedOperator = operator.id,
-                                            ussdTestPassed = if (operator.id == "jio") false else it.ussdTestPassed
-                                        )
-                                    }
+                                    services.preferencesStore.selectPrimaryCarrier(operator.id)
                                     showSimPicker = false
                                 }
                                 .padding(10.dp),

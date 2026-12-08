@@ -1,13 +1,9 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.payment
 
+import com.proximity.app.data.OperatorCatalog
 import java.math.BigDecimal
 
 object Upi123InputValidator {
-    const val IVR_NUMBER = "08045163666"
-    const val JIO_IVR_NUMBER = "08045163581"
     const val MIN_AMOUNT = 1
     const val MAX_AMOUNT = 4999
     private val INDIAN_MOBILE_REGEX = Regex("^[1-9][0-9]{9}$")
@@ -41,7 +37,11 @@ object Upi123InputValidator {
         return INDIAN_MOBILE_REGEX.matches(normalized)
     }
 
-    fun validate(rawPhone: String?, rawAmount: String?, isJio: Boolean = false): ValidationResult {
+    fun validate(
+        rawPhone: String?,
+        rawAmount: String?,
+        ivrNumber: String = OperatorCatalog.DEFAULT_UPI123_IVR
+    ): ValidationResult {
         val cleanPhone = normalizeIndianPhone(rawPhone)
         if (!INDIAN_MOBILE_REGEX.matches(cleanPhone)) {
             return ValidationResult.Invalid(ValidationReason.INVALID_PHONE)
@@ -58,15 +58,19 @@ object Upi123InputValidator {
             if (bd.stripTrailingZeros().scale() > 0) {
                 return ValidationResult.Invalid(ValidationReason.DECIMALS_NOT_ALLOWED)
             }
-            return validateBigDecimal(cleanPhone, bd, isJio)
+            return validateBigDecimal(cleanPhone, bd, ivrNumber)
         }
 
         val bd = trimmedAmount.toBigDecimalOrNull()
             ?: return ValidationResult.Invalid(ValidationReason.EMPTY_OR_NON_NUMERIC_AMOUNT)
-        return validateBigDecimal(cleanPhone, bd, isJio)
+        return validateBigDecimal(cleanPhone, bd, ivrNumber)
     }
 
-    private fun validateBigDecimal(cleanPhone: String, bd: BigDecimal, isJio: Boolean): ValidationResult {
+    private fun validateBigDecimal(
+        cleanPhone: String,
+        bd: BigDecimal,
+        ivrNumber: String
+    ): ValidationResult {
         if (bd < BigDecimal(MIN_AMOUNT)) {
             return ValidationResult.Invalid(ValidationReason.BELOW_MINIMUM)
         }
@@ -74,14 +78,17 @@ object Upi123InputValidator {
             return ValidationResult.Invalid(ValidationReason.ABOVE_MAX_CAP)
         }
         val whole = bd.intValueExact()
-        val dtmf = buildDtmfUriString(cleanPhone, whole, isJio)
+        val dtmf = buildDtmfUriString(cleanPhone, whole, ivrNumber)
         return ValidationResult.Valid(cleanPhone, whole, dtmf)
     }
 
-    fun buildDtmfUriString(phone10Digits: String, wholeRupees: Int, isJio: Boolean = false): String {
+    fun buildDtmfUriString(
+        phone10Digits: String,
+        wholeRupees: Int,
+        ivrNumber: String = OperatorCatalog.DEFAULT_UPI123_IVR
+    ): String {
         require(INDIAN_MOBILE_REGEX.matches(phone10Digits)) { "Invalid 10-digit Indian phone number" }
         require(wholeRupees in MIN_AMOUNT..MAX_AMOUNT) { "Amount out of UPI 123Pay bounds (1..4999)" }
-        val ivrNumber = if (isJio) JIO_IVR_NUMBER else IVR_NUMBER
         return "tel:$ivrNumber,,1,$phone10Digits,,$wholeRupees,,1"
     }
 }

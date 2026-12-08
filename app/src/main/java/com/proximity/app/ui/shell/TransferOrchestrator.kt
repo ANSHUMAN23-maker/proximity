@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.shell
 
 import android.content.Context
@@ -22,7 +19,7 @@ object TransferOrchestrator {
         onAllowedToOpenScanner: () -> Unit
     ) {
         when {
-            settings.isJioPrimarySim -> {
+            !settings.supportsUssd99 -> {
                 Toast.makeText(context, R.string.testcfg_jio_no_ussd, Toast.LENGTH_SHORT).show()
             }
             settings.ussdReportedNotWorking -> {

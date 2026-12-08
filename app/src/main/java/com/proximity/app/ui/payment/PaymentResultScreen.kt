@@ -1,16 +1,8 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.payment
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -61,14 +53,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.proximity.app.ui.shell.HomeShellActivity
-import com.proximity.app.AppCore
 import com.proximity.app.R
 import com.proximity.app.accessibility.UssdDialogReaderService
 import com.proximity.app.data.PaymentRecord
 import com.proximity.app.data.PaymentRecordStatus
+import com.proximity.app.dependency.appServices
 import com.proximity.app.theme.AppTheme
 import com.proximity.app.theme.ColorTokens
 import com.proximity.app.theme.LocalAppVisuals
+import com.proximity.app.theme.rememberReducedMotionEnabled
 import com.proximity.app.ui.components.AnimatedBackground
 import com.proximity.app.ui.components.CheckmarkConfettiBurst
 import com.proximity.app.ui.components.CurrencyDisplay
@@ -76,6 +69,7 @@ import com.proximity.app.ui.components.ErrorCrossGraphic
 import com.proximity.app.ui.components.GlassCard
 import com.proximity.app.ui.components.PendingClockGraphic
 import com.proximity.app.ui.components.pressScale
+import com.proximity.app.utils.ClipboardHelper
 import com.proximity.app.utils.CurrencyFormat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -99,11 +93,11 @@ class PaymentResultScreen : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val app = application as AppCore
+        val services = appServices()
         activeRecord = extractRecord(intent)
 
         setContent {
-            val settings by app.services.preferencesStore.settingsFlow.collectAsState()
+            val settings by services.preferencesStore.settingsFlow.collectAsState()
             val record = activeRecord
             val context = LocalContext.current
             AppTheme(settings = settings) {
@@ -112,7 +106,7 @@ class PaymentResultScreen : ComponentActivity() {
                         record = record,
                         onDone = {
                             UssdDialogReaderService.disableService()
-                            app.services.paymentLifecycleManager.resetTerminalState()
+                            services.paymentLifecycleManager.resetTerminalState()
                             val intent = Intent(context, HomeShellActivity::class.java).apply {
                                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
                             }
@@ -147,9 +141,7 @@ fun PaymentResultContent(
 ) {
     val context = LocalContext.current
     val visuals = LocalAppVisuals.current
-    val reducedMotion = remember(context) {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
+    val reducedMotion = rememberReducedMotionEnabled()
 
     var showStep1Icon by remember(record.id) { mutableStateOf(reducedMotion) }
     var showStep2Title by remember(record.id) { mutableStateOf(reducedMotion) }
@@ -358,11 +350,12 @@ fun PaymentResultContent(
                             }
                             IconButton(
                                 onClick = {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    cm?.setPrimaryClip(
-                                        ClipData.newPlainText("Transaction ID", record.bankReferenceId ?: record.id)
+                                    ClipboardHelper.copyText(
+                                        context = context,
+                                        label = "Transaction ID",
+                                        text = record.bankReferenceId ?: record.id,
+                                        toastRes = R.string.toast_txn_id_copied
                                     )
-                                    Toast.makeText(context, R.string.toast_txn_id_copied, Toast.LENGTH_SHORT).show()
                                 }
                             ) {
                                 Icon(

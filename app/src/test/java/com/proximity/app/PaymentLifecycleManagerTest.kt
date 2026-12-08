@@ -2,6 +2,7 @@
 
 package com.proximity.app
 
+import com.proximity.app.constants.AppLimits
 import com.proximity.app.data.PaymentChannel
 import com.proximity.app.data.PaymentRecord
 import com.proximity.app.data.PaymentRecordStatus
@@ -227,7 +228,7 @@ class PaymentLifecycleManagerTest {
         manager.transitionToWaitingForVerification(startQrGraceTimer = true)
         assertTrue(manager.state.value is PaymentState.WaitingForVerification)
 
-        advanceTimeBy(PaymentLifecycleManager.QR_RETURN_GRACE_MS + 100L)
+        advanceTimeBy(AppLimits.QR_RETURN_GRACE_MS + 100L)
         runCurrent()
 
         val state = manager.state.value
@@ -251,7 +252,7 @@ class PaymentLifecycleManagerTest {
             configuredBankName = "SBI"
         )
         manager.markCallOrUssdInProgress()
-        manager.onUpi123CallEnded(PaymentLifecycleManager.MIN_UPI123_CALL_DURATION_MS - 1_000L)
+        manager.onUpi123CallEnded(AppLimits.MIN_UPI123_CALL_DURATION_MS - 1_000L)
         assertTrue(manager.state.value is PaymentState.Cancelled)
         assertEquals(PaymentRecordStatus.CANCELLED, store.getById(shortSession.transactionId)?.status)
 
@@ -264,7 +265,7 @@ class PaymentLifecycleManagerTest {
             configuredBankName = "SBI"
         )
         manager.markCallOrUssdInProgress()
-        manager.onUpi123CallEnded(PaymentLifecycleManager.MIN_UPI123_CALL_DURATION_MS + 1_000L)
+        manager.onUpi123CallEnded(AppLimits.MIN_UPI123_CALL_DURATION_MS + 1_000L)
         val state = manager.state.value
         assertTrue(state is PaymentState.WaitingForVerification)
         assertEquals(longSession.transactionId, (state as PaymentState.WaitingForVerification).session.transactionId)

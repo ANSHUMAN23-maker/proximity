@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.shell
 
 import android.Manifest
@@ -66,9 +63,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.proximity.app.AppCore
 import com.proximity.app.R
 import com.proximity.app.data.UserSettings
+import com.proximity.app.dependency.appServices
 import com.proximity.app.theme.AppTheme
 import com.proximity.app.theme.ColorTokens
 import com.proximity.app.theme.LocalAppVisuals
@@ -91,15 +88,15 @@ class HomeShellActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val app = application as AppCore
+        val services = appServices()
         val screenModel = ViewModelProvider(
             this,
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     return HomeScreenModel(
-                        preferencesStore = app.services.preferencesStore,
-                        greetingIndex = app.services.processGreetingIndex
+                        preferencesStore = services.preferencesStore,
+                        greetingIndex = services.processGreetingIndex
                     ) as T
                 }
             }
@@ -383,64 +380,6 @@ fun HomeDashboardContent(
                 locked = false,
                 onClick = { TransferOrchestrator.launchRechargePortal(context) }
             )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        GlassCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .pressScale {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.home_rewards_toast),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                },
-            cornerRadius = 20.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(ColorTokens.BrandTeal.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_gift),
-                        contentDescription = null,
-                        tint = visuals.adaptiveTealLabel,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(id = R.string.home_rewards_title),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = visuals.textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(id = R.string.home_rewards_subtitle),
-                        fontSize = 12.sp,
-                        color = visuals.textSecondary
-                    )
-                }
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_forward_arrow),
-                    contentDescription = null,
-                    tint = visuals.textSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
         }
 
         Spacer(modifier = Modifier.navigationBarsPadding().height(104.dp))

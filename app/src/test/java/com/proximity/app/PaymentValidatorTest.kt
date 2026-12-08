@@ -1,11 +1,7 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app
 
-import com.proximity.app.payment.Upi123DialStringBuilder
 import com.proximity.app.payment.Upi123InputValidator
-import com.proximity.app.telephony.CallAccountRegistrar
+import com.proximity.app.telephony.Upi123CallLauncher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,7 +17,7 @@ class PaymentValidatorTest {
         assertEquals("9876543210", valid.cleanPhone)
         assertEquals(500, valid.wholeRupees)
         assertEquals("tel:08045163666,,1,9876543210,,500,,1", valid.dtmfUriString)
-        assertEquals(valid.dtmfUriString, Upi123DialStringBuilder.buildUri("9876543210", 500))
+        assertEquals(valid.dtmfUriString, Upi123InputValidator.buildDtmfUriString("9876543210", 500))
     }
 
     @Test
@@ -57,13 +53,13 @@ class PaymentValidatorTest {
         assertEquals("9876543210", valid.cleanPhone)
         assertEquals(1250, valid.wholeRupees)
         assertEquals("tel:08045163666,,1,9876543210,,1250,,1", valid.dtmfUriString)
-        assertTrue(CallAccountRegistrar.isDialableTelUri(valid.dtmfUriString))
+        assertTrue(Upi123CallLauncher.isDialableTelUri(valid.dtmfUriString))
     }
 
     @Test
     fun `isDialableTelUri rejects blank or non-tel strings`() {
-        assertFalse(CallAccountRegistrar.isDialableTelUri(""))
-        assertFalse(CallAccountRegistrar.isDialableTelUri("tel:"))
-        assertFalse(CallAccountRegistrar.isDialableTelUri("https://example.com"))
+        assertFalse(Upi123CallLauncher.isDialableTelUri(""))
+        assertFalse(Upi123CallLauncher.isDialableTelUri("tel:"))
+        assertFalse(Upi123CallLauncher.isDialableTelUri("https://example.com"))
     }
 }

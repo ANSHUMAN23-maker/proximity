@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.payment
 
 import android.Manifest
@@ -55,13 +52,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import com.proximity.app.AppCore
 import com.proximity.app.R
 import com.proximity.app.data.OperatorCatalog
 import com.proximity.app.data.PaymentChannel
+import com.proximity.app.dependency.appServices
 import com.proximity.app.payment.Upi123InputValidator
-import com.proximity.app.telephony.CallAccountRegistrar
 import com.proximity.app.telephony.CallDialOutcome
+import com.proximity.app.telephony.Upi123CallLauncher
 import com.proximity.app.theme.AppTheme
 import com.proximity.app.theme.ColorTokens
 import com.proximity.app.theme.LocalAppVisuals
@@ -80,14 +77,14 @@ class PaymentGuidanceScreen : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val app = application as AppCore
+        val services = appServices()
 
         val recipientName = intent.getStringExtra(EXTRA_RECIPIENT_NAME)
         val phone10 = intent.getStringExtra(EXTRA_PHONE_10).orEmpty()
         val amountRupees = intent.getStringExtra(EXTRA_AMOUNT_RUPEES).orEmpty()
 
         setContent {
-            val settings by app.services.preferencesStore.settingsFlow.collectAsState()
+            val settings by services.preferencesStore.settingsFlow.collectAsState()
             val scope = rememberCoroutineScope()
             var isLaunchingCall by remember { mutableStateOf(false) }
 
@@ -95,7 +92,7 @@ class PaymentGuidanceScreen : ComponentActivity() {
                 if (isLaunchingCall) return
                 checkVoiceSimMismatchWarning(this@PaymentGuidanceScreen, settings.primarySimCarrierId)
 
-                val validation = Upi123InputValidator.validate(phone10, amountRupees, isJio = settings.isJioPrimarySim)
+                val validation = Upi123InputValidator.validate(phone10, amountRupees, ivrNumber = settings.upi123IvrNumber)
                 if (validation !is Upi123InputValidator.ValidationResult.Valid) {
                     val message = when ((validation as Upi123InputValidator.ValidationResult.Invalid).reason) {
                         Upi123InputValidator.ValidationReason.INVALID_PHONE ->
@@ -116,7 +113,7 @@ class PaymentGuidanceScreen : ComponentActivity() {
                 isLaunchingCall = true
                 scope.launch {
                     try {
-                        app.services.paymentLifecycleManager.startNewSession(
+                        services.paymentLifecycleManager.startNewSession(
                             channel = PaymentChannel.UPI_123PAY,
                             recipientName = recipientName,
                             phoneNumber = validation.cleanPhone,
@@ -136,9 +133,7 @@ class PaymentGuidanceScreen : ComponentActivity() {
                             )
                         }
 
-                        // Place the call through TelecomManager BEFORE transitioning activities
-                        // or finishing this screen so the call request executes while foregrounded.
-                        when (CallAccountRegistrar.initiateUpi123Call(
+                        when (Upi123CallLauncher.initiateUpi123Call(
                             this@PaymentGuidanceScreen,
                             validation.dtmfUriString
                         )) {
@@ -163,7 +158,7 @@ class PaymentGuidanceScreen : ComponentActivity() {
                                     )
                                     finish()
                                 } catch (_: Exception) {
-                                    app.services.paymentLifecycleManager.cancelCurrentPayment("Dial failed")
+                                    services.paymentLifecycleManager.cancelCurrentPayment("Dial failed")
                                     Toast.makeText(
                                         this@PaymentGuidanceScreen,
                                         R.string.error_dial_failed,
@@ -176,7 +171,7 @@ class PaymentGuidanceScreen : ComponentActivity() {
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
-                        app.services.paymentLifecycleManager.cancelCurrentPayment("Dial failed")
+                        services.paymentLifecycleManager.cancelCurrentPayment("Dial failed")
                         Toast.makeText(
                             this@PaymentGuidanceScreen,
                             R.string.error_dial_failed,

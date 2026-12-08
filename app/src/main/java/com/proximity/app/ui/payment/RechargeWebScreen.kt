@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.payment
 
 import android.annotation.SuppressLint
@@ -13,7 +10,6 @@ import android.net.NetworkRequest
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
-import android.provider.Settings
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -81,12 +77,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
-import com.proximity.app.AppCore
 import com.proximity.app.R
 import com.proximity.app.data.OperatorCatalog
+import com.proximity.app.dependency.appServices
 import com.proximity.app.theme.AppTheme
 import com.proximity.app.theme.ColorTokens
 import com.proximity.app.theme.LocalAppVisuals
+import com.proximity.app.theme.rememberReducedMotionEnabled
 import com.proximity.app.ui.components.AnimatedBackground
 import com.proximity.app.ui.components.CheckmarkConfettiBurst
 import com.proximity.app.ui.components.pressScale
@@ -103,10 +100,10 @@ class RechargeWebScreen : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         savedWebState = savedInstanceState?.getBundle(KEY_WEBVIEW_STATE)
-        val app = application as AppCore
+        val services = appServices()
 
         setContent {
-            val settings by app.services.preferencesStore.settingsFlow.collectAsState()
+            val settings by services.preferencesStore.settingsFlow.collectAsState()
             val operator = OperatorCatalog.findById(settings.primarySimCarrierId) ?: OperatorCatalog.JIO
 
             AppTheme(settings = settings) {
@@ -394,7 +391,6 @@ fun CarrierRechargePortalView(
                                     return true
                                 }
 
-                                // Block non-HTTPS schemes (http, file, content, javascript) from loading in the WebView.
                                 return scheme != "https"
                             }
 
@@ -558,10 +554,7 @@ fun CarrierRechargePortalView(
 @Composable
 private fun RechargeSkeletonView(modifier: Modifier = Modifier) {
     val visuals = LocalAppVisuals.current
-    val context = LocalContext.current
-    val reducedMotion = remember(context) {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
+    val reducedMotion = rememberReducedMotionEnabled()
     val shimmerState = if (reducedMotion) {
         remember { mutableStateOf(0.5f) }
     } else {

@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.data
 
 import android.content.Context
@@ -78,6 +75,20 @@ abstract class LocalVaultDatabase : RoomDatabase() {
                     instance = built
                     built
                 }
+            }
+        }
+
+        suspend fun resetCorruptedVault(
+            context: Context,
+            ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+        ) = withContext(ioDispatcher) {
+            instanceMutex.withLock {
+                instance?.close()
+                instance = null
+                val appCtx = context.applicationContext
+                val prefs = appCtx.getSharedPreferences(VaultKeyManager.PREFS_NAME, Context.MODE_PRIVATE)
+                val dbFile = appCtx.getDatabasePath(DB_NAME)
+                VaultKeyManager.resetKeystoreAndDatabaseFiles(prefs, dbFile)
             }
         }
     }

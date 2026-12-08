@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.payment
 
 import android.app.NotificationChannel
@@ -12,11 +9,6 @@ import androidx.core.app.NotificationCompat
 import com.proximity.app.R
 import com.proximity.app.ui.payment.PaymentProgressScreen
 
-/**
- * Posts a full-screen-intent notification when UPI123 payment processing starts.
- * This brings the user back to the payment screen even if the native dialer is in the
- * foreground, without requiring SYSTEM_ALERT_WINDOW (which Android GO devices often block).
- */
 object Upi123ForegroundNotification {
     private const val CHANNEL_ID = "proximity_upi123_processing"
     private const val NOTIFICATION_ID = 1001
@@ -49,8 +41,7 @@ object Upi123ForegroundNotification {
                     )
                 )
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setCategory(NotificationCompat.CATEGORY_CALL)
-                .setFullScreenIntent(pendingIntent, true)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setAutoCancel(false)
                 .setOngoing(true)
                 .setContentIntent(pendingIntent)
@@ -58,7 +49,7 @@ object Upi123ForegroundNotification {
 
             nm.notify(NOTIFICATION_ID, notification)
         } catch (_: SecurityException) {
-            // Full-screen intent may be denied by the user; heads-up still shows.
+
         }
     }
 

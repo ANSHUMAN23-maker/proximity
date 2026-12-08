@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.onboarding
 
 import android.Manifest
@@ -77,11 +74,12 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.proximity.app.AppCore
 import com.proximity.app.R
 import com.proximity.app.data.BankCatalog
 import com.proximity.app.data.OperatorCatalog
 import com.proximity.app.data.TelecomOperator
+import com.proximity.app.dependency.KeepAccessibilityOnBackground
+import com.proximity.app.dependency.appServices
 import com.proximity.app.theme.AppTheme
 import com.proximity.app.theme.ColorTokens
 import com.proximity.app.theme.LocalAppVisuals
@@ -90,25 +88,29 @@ import com.proximity.app.ui.components.GlassCard
 import com.proximity.app.ui.components.OperatorLogoBadge
 import com.proximity.app.ui.components.pressScale
 import com.proximity.app.ui.connectivity.ConnectivityCheckActivity
+import com.proximity.app.ui.terms.PrivacyPolicyScreen
 import com.proximity.app.ui.terms.TermsScreen
 import com.proximity.app.utils.PermissionChecker
 
-class OnboardingFlowActivity : ComponentActivity() {
+class OnboardingFlowActivity : ComponentActivity(), KeepAccessibilityOnBackground {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val app = application as AppCore
-        val coordinator = OnboardingCoordinator(app.services.preferencesStore)
+        val services = appServices()
+        val coordinator = OnboardingCoordinator(services.preferencesStore)
 
         setContent {
-            val settings by app.services.preferencesStore.settingsFlow.collectAsState()
+            val settings by services.preferencesStore.settingsFlow.collectAsState()
             AppTheme(settings = settings) {
                 OnboardingFlowScreen(
                     initialBankId = settings.selectedBankId,
                     initialPrimarySim = settings.primarySimCarrierId,
                     onOpenTerms = {
                         startActivity(Intent(this, TermsScreen::class.java))
+                    },
+                    onOpenPrivacy = {
+                        startActivity(Intent(this, PrivacyPolicyScreen::class.java))
                     },
                     onCompleteSetup = { bankId, primarySim ->
                         coordinator.completeOnboarding(bankId, primarySim)
@@ -126,6 +128,7 @@ fun OnboardingFlowScreen(
     initialBankId: String,
     initialPrimarySim: String,
     onOpenTerms: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     onCompleteSetup: (String, String) -> Unit
 ) {
     val context = LocalContext.current
@@ -139,16 +142,30 @@ fun OnboardingFlowScreen(
     var permissionsGranted by remember {
         mutableStateOf(PermissionChecker.areCorePermissionsGranted(context))
     }
-    val isPhoneAllowed = remember(permissionsGranted) { PermissionChecker.isPhoneGranted(context) }
-    val isCameraAllowed = remember(permissionsGranted) { PermissionChecker.isCameraGranted(context) }
-    val isSmsAllowed = remember(permissionsGranted) { PermissionChecker.isSmsGranted(context) }
-    val isContactsAllowed = remember(permissionsGranted) { PermissionChecker.isContactsGranted(context) }
-    val isNotifAllowed = remember(permissionsGranted) { PermissionChecker.isNotificationsGranted(context) }
+    var essentialPermissionsGranted by remember {
+        mutableStateOf(PermissionChecker.areEssentialOnboardingPermissionsGranted(context))
+    }
+    val isPhoneAllowed = remember(permissionsGranted, essentialPermissionsGranted) {
+        PermissionChecker.isPhoneGranted(context)
+    }
+    val isCameraAllowed = remember(permissionsGranted, essentialPermissionsGranted) {
+        PermissionChecker.isCameraGranted(context)
+    }
+    val isSmsAllowed = remember(permissionsGranted, essentialPermissionsGranted) {
+        PermissionChecker.isSmsGranted(context)
+    }
+    val isContactsAllowed = remember(permissionsGranted, essentialPermissionsGranted) {
+        PermissionChecker.isContactsGranted(context)
+    }
+    val isNotifAllowed = remember(permissionsGranted, essentialPermissionsGranted) {
+        PermissionChecker.isNotificationsGranted(context)
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 permissionsGranted = PermissionChecker.areCorePermissionsGranted(context)
+                essentialPermissionsGranted = PermissionChecker.areEssentialOnboardingPermissionsGranted(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -159,6 +176,7 @@ fun OnboardingFlowScreen(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
         permissionsGranted = PermissionChecker.areCorePermissionsGranted(context)
+        essentialPermissionsGranted = PermissionChecker.areEssentialOnboardingPermissionsGranted(context)
     }
 
     BackHandler(enabled = currentStep > 1) {
@@ -239,16 +257,29 @@ fun OnboardingFlowScreen(
                     )
                     Text(
                         text = stringResource(id = R.string.setup_agree_prefix),
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         color = visuals.textPrimary
                     )
                     Text(
                         text = stringResource(id = R.string.setup_terms_link),
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = ColorTokens.BrandTeal,
                         textDecoration = TextDecoration.Underline,
                         modifier = Modifier.clickable { onOpenTerms() }
+                    )
+                    Text(
+                        text = stringResource(id = R.string.setup_and_connector),
+                        fontSize = 13.sp,
+                        color = visuals.textPrimary
+                    )
+                    Text(
+                        text = stringResource(id = R.string.setup_privacy_link),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ColorTokens.BrandTeal,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier.clickable { onOpenPrivacy() }
                     )
                 }
                 Text(
@@ -477,7 +508,6 @@ fun OnboardingFlowScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
 
-                            // 1. Phone & Calls
                             OnboardingPermissionCard(
                                 title = stringResource(id = R.string.settings_perm_phone),
                                 description = stringResource(id = R.string.setup_perm_phone_desc),
@@ -493,7 +523,6 @@ fun OnboardingFlowScreen(
                                 }
                             )
 
-                            // 2. Camera Access
                             OnboardingPermissionCard(
                                 title = stringResource(id = R.string.settings_perm_camera),
                                 description = stringResource(id = R.string.setup_perm_camera_desc),
@@ -504,7 +533,6 @@ fun OnboardingFlowScreen(
                                 }
                             )
 
-                            // 3. SMS Verification
                             OnboardingPermissionCard(
                                 title = stringResource(id = R.string.settings_perm_sms),
                                 description = stringResource(id = R.string.setup_perm_sms_desc),
@@ -515,7 +543,6 @@ fun OnboardingFlowScreen(
                                 }
                             )
 
-                            // 4. Contacts
                             OnboardingPermissionCard(
                                 title = stringResource(id = R.string.settings_perm_contacts),
                                 description = stringResource(id = R.string.setup_perm_contacts_desc),
@@ -526,7 +553,6 @@ fun OnboardingFlowScreen(
                                 }
                             )
 
-                            // 5. Notifications (if Android 13+)
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 OnboardingPermissionCard(
                                     title = stringResource(id = R.string.settings_perm_notifications),
@@ -571,7 +597,7 @@ fun OnboardingFlowScreen(
                     2 -> selectedBankId.isNotBlank()
                     3 -> primarySimId.isNotBlank()
                     4 -> true
-                    5 -> permissionsGranted
+                    5 -> essentialPermissionsGranted
                     else -> false
                 }
                 val buttonLabelRes = when (currentStep) {

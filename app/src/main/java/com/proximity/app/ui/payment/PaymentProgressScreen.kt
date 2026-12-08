@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.payment
 
 import android.content.Intent
@@ -43,10 +40,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import com.proximity.app.AppCore
 import com.proximity.app.R
 import com.proximity.app.data.PaymentChannel
 import com.proximity.app.data.PaymentRecord
+import com.proximity.app.dependency.appServices
 import com.proximity.app.payment.PaymentState
 import com.proximity.app.payment.Upi123ForegroundNotification
 import com.proximity.app.telephony.CallMonitor
@@ -56,12 +53,12 @@ import com.proximity.app.theme.ColorTokens
 import com.proximity.app.theme.LocalAppVisuals
 import com.proximity.app.ui.components.AnimatedBackground
 import com.proximity.app.ui.components.CurrencyDisplay
-import com.proximity.app.ui.components.PaymentStageVisualizer
-import com.proximity.app.ui.components.PaymentVisualizerStage
 import com.proximity.app.ui.components.PulsingCircularProgress
 import com.proximity.app.utils.CurrencyFormat
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class PaymentProgressScreen : ComponentActivity() {
 
@@ -71,14 +68,14 @@ class PaymentProgressScreen : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val app = application as AppCore
+        val services = appServices()
 
         phone10State = intent.getStringExtra(EXTRA_PHONE_10).orEmpty()
         amountRupeesState = intent.getStringExtra(EXTRA_AMOUNT_RUPEES).orEmpty()
 
         setContent {
-            val settings by app.services.preferencesStore.settingsFlow.collectAsState()
-            val paymentState by app.services.paymentLifecycleManager.state.collectAsState()
+            val settings by services.preferencesStore.settingsFlow.collectAsState()
+            val paymentState by services.paymentLifecycleManager.state.collectAsState()
 
             AppTheme(settings = settings) {
                 InAppPaymentProgressView(
@@ -86,18 +83,18 @@ class PaymentProgressScreen : ComponentActivity() {
                     amountRupees = amountRupeesState,
                     paymentState = paymentState,
                     onCallBecameOffHook = {
-                        app.services.appScope.launch {
-                            app.services.paymentLifecycleManager.markCallOrUssdInProgress()
+                        services.appScope.launch {
+                            services.paymentLifecycleManager.markCallOrUssdInProgress()
                         }
                     },
                     onCallEndedWithDuration = { durationMs ->
-                        app.services.paymentLifecycleManager.onUpi123CallEndedAsync(durationMs)
+                        services.paymentLifecycleManager.onUpi123CallEndedAsync(durationMs)
                     },
                     onCancelPayment = { reason ->
-                        app.services.paymentLifecycleManager.cancelCurrentPaymentAsync(reason)
+                        services.paymentLifecycleManager.cancelCurrentPaymentAsync(reason)
                     },
                     onFinishCancelled = {
-                        app.services.paymentLifecycleManager.resetTerminalState()
+                        services.paymentLifecycleManager.resetTerminalState()
                         finish()
                     },
                     onNavigateToResult = { record ->
@@ -168,14 +165,10 @@ fun InAppPaymentProgressView(
     }
 
     LaunchedEffect(Unit) {
-        repeat(3) {
-            delay(13_333L)
-            if (sawOffHook || isCancelling) return@LaunchedEffect
+        val started = withTimeoutOrNull(40_000L) {
+            callMonitor.callState.first { it == MonitoredCallState.OFF_HOOK }
         }
-        if (!sawOffHook && monitoredCallState != MonitoredCallState.IDLE) {
-            delay(10_000L)
-        }
-        if (!sawOffHook) {
+        if (started == null && !sawOffHook && !isCancelling) {
             triggerCancelOnce("Call never started within 40s")
         }
     }
@@ -223,19 +216,12 @@ fun InAppPaymentProgressView(
         triggerCancelOnce("Cancelled via system back")
     }
 
-    val visualizerStage = when {
-        paymentState.isTerminal -> PaymentVisualizerStage.ENDING
-        paymentState is PaymentState.WaitingForVerification -> PaymentVisualizerStage.WAITING_FOR_SMS
-        monitoredCallState == MonitoredCallState.OFF_HOOK || paymentState is PaymentState.InProgress ->
-            PaymentVisualizerStage.CALL_ACTIVE
-        else -> PaymentVisualizerStage.CONNECTING
-    }
-
     val statusTextRes = when {
         paymentState is PaymentState.Failed -> R.string.progress_status_failed
         paymentState is PaymentState.Cancelled -> R.string.progress_status_cancelled
-        visualizerStage == PaymentVisualizerStage.WAITING_FOR_SMS -> R.string.progress_status_waiting_sms
-        visualizerStage == PaymentVisualizerStage.CALL_ACTIVE -> R.string.progress_status_call_active
+        paymentState is PaymentState.WaitingForVerification -> R.string.progress_status_waiting_sms
+        monitoredCallState == MonitoredCallState.OFF_HOOK || paymentState is PaymentState.InProgress ->
+            R.string.progress_status_call_active
         else -> R.string.progress_status_connecting
     }
 
@@ -293,7 +279,7 @@ fun InAppPaymentProgressView(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            if (visualizerStage != PaymentVisualizerStage.ENDING) {
+            if (!paymentState.isTerminal) {
                 OutlinedButton(
                     onClick = {
                         triggerCancelOnce("User tapped Cancel payment")

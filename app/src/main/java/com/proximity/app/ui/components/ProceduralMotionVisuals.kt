@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.components
 
 import android.view.HapticFeedbackConstants
@@ -40,155 +37,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class PaymentVisualizerStage {
-    CONNECTING,
-    CALL_ACTIVE,
-    WAITING_FOR_SMS,
-    ENDING
-}
-
-@Composable
-fun PaymentStageVisualizer(
-    stage: PaymentVisualizerStage,
-    modifier: Modifier = Modifier,
-    sizeDp: Dp = 156.dp
-) {
-    val reducedMotion = rememberReducedMotionEnabled()
-
-    // Only animate the active stage so idle/other stage clocks do not tick in the background,
-    // and defer State reads into Canvas draw scope to avoid per-frame recompositions.
-    val phaseState = when {
-        reducedMotion || stage == PaymentVisualizerStage.ENDING ->
-            remember(stage, reducedMotion) { mutableFloatStateOf(0f) }
-        stage == PaymentVisualizerStage.CONNECTING -> {
-            val infinite = rememberInfiniteTransition(label = "ConnectingSonar")
-            infinite.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 2000, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "SonarRing"
-            )
-        }
-        stage == PaymentVisualizerStage.CALL_ACTIVE -> {
-            val infinite = rememberInfiniteTransition(label = "CallActiveBars")
-            infinite.animateFloat(
-                initialValue = 0f,
-                targetValue = (2.0 * PI).toFloat(),
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 1400, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "AcousticBars"
-            )
-        }
-        else -> {
-            val infinite = rememberInfiniteTransition(label = "WaitingSmsOrbit")
-            infinite.animateFloat(
-                initialValue = 0f,
-                targetValue = (2.0 * PI).toFloat(),
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 2400, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "OrbitParticles"
-            )
-        }
-    }
-
-    Canvas(modifier = modifier.size(sizeDp)) {
-        val phase = phaseState.value
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val teal = ColorTokens.BrandTeal
-        val lightTeal = ColorTokens.SpecularLightTeal
-
-        when (stage) {
-            PaymentVisualizerStage.CONNECTING -> {
-                val coreRadius = 28.dp.toPx()
-                val maxRingRadius = 72.dp.toPx()
-                for (ringIndex in 0..1) {
-                    val p = (phase + ringIndex * 0.5f) % 1f
-                    val r = coreRadius + (maxRingRadius - coreRadius) * p
-                    val alpha = (1f - p) * 0.55f
-                    drawCircle(
-                        color = teal.copy(alpha = alpha),
-                        radius = r,
-                        center = center,
-                        style = Stroke(width = 2.5.dp.toPx())
-                    )
-                }
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(lightTeal, teal),
-                        center = center,
-                        radius = coreRadius
-                    ),
-                    radius = coreRadius,
-                    center = center
-                )
-            }
-
-            PaymentVisualizerStage.CALL_ACTIVE -> {
-                val barWidth = 6.dp.toPx()
-                val spacing = 10.dp.toPx()
-                val totalWidth = 5 * barWidth + 4 * spacing
-                val startX = center.x - totalWidth / 2f
-                val minH = 18.dp.toPx()
-                val maxH = 68.dp.toPx()
-
-                for (i in 0 until 5) {
-                    val wave = (sin(phase + i * 0.95f) + 1f) / 2f
-                    val barH = minH + (maxH - minH) * wave
-                    val x = startX + i * (barWidth + spacing)
-                    val y = center.y - barH / 2f
-                    drawRoundRect(
-                        color = if (i == 2) lightTeal else teal,
-                        topLeft = Offset(x, y),
-                        size = Size(barWidth, barH),
-                        cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
-                    )
-                }
-            }
-
-            PaymentVisualizerStage.WAITING_FOR_SMS -> {
-                val orbitRadius = 45.dp.toPx()
-                drawCircle(
-                    color = teal.copy(alpha = 0.24f),
-                    radius = orbitRadius,
-                    center = center,
-                    style = Stroke(width = 2.dp.toPx())
-                )
-                drawCircle(
-                    color = teal.copy(alpha = 0.25f),
-                    radius = 14.dp.toPx(),
-                    center = center
-                )
-                for (k in 0..1) {
-                    val theta = phase + k * PI.toFloat()
-                    val px = center.x + orbitRadius * cos(theta)
-                    val py = center.y + orbitRadius * sin(theta)
-                    drawCircle(
-                        color = lightTeal,
-                        radius = 6.dp.toPx(),
-                        center = Offset(px, py)
-                    )
-                }
-            }
-
-            PaymentVisualizerStage.ENDING -> {
-                drawCircle(
-                    color = teal,
-                    radius = 32.dp.toPx(),
-                    center = center,
-                    style = Stroke(width = 4.dp.toPx())
-                )
-            }
-        }
-    }
-}
-
 @Composable
 fun PulsingCircularProgress(
     modifier: Modifier = Modifier,
@@ -222,7 +70,6 @@ fun PulsingCircularProgress(
         val center = Offset(size.width / 2f, size.height / 2f)
         val maxRadius = size.minDimension / 2f
 
-        // Outer static ring (subtle)
         drawCircle(
             color = pulseColor.copy(alpha = 0.12f),
             radius = maxRadius * 0.92f,
@@ -230,7 +77,6 @@ fun PulsingCircularProgress(
             style = Stroke(width = 3.dp.toPx())
         )
 
-        // Inner pulsing ring
         val pulseRadius = maxRadius * 0.55f * scale
         val pulseAlpha = (1f - (scale - 0.85f).coerceIn(0f, 0.3f) / 0.3f) * 0.9f
         drawCircle(
@@ -240,7 +86,6 @@ fun PulsingCircularProgress(
             style = Stroke(width = 5.dp.toPx())
         )
 
-        // Glow accent that follows the pulse
         val glowRadius = maxRadius * 0.72f * scale
         val glowAlpha = (1f - (scale - 0.85f).coerceIn(0f, 0.3f) / 0.3f) * 0.35f
         drawCircle(
@@ -250,7 +95,6 @@ fun PulsingCircularProgress(
             style = Stroke(width = 2.dp.toPx())
         )
 
-        // Core dot
         drawCircle(
             color = pulseColor,
             radius = maxRadius * 0.12f,

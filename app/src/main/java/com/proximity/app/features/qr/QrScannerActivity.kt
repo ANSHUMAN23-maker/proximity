@@ -1,19 +1,12 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.features.qr
 
 import android.Manifest
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.os.PersistableBundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -112,13 +105,14 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
-import com.proximity.app.AppCore
 import com.proximity.app.R
 import com.proximity.app.accessibility.UssdDialogReaderService
 import com.proximity.app.constants.AppLimits
 import com.proximity.app.data.PaymentChannel
 import com.proximity.app.data.PaymentRecord
 import com.proximity.app.data.PaymentRecordStatus
+import com.proximity.app.dependency.KeepAccessibilityOnBackground
+import com.proximity.app.dependency.appServices
 import com.proximity.app.payment.ActivePaymentSession
 import com.proximity.app.payment.PaymentState
 import com.proximity.app.payment.QrCodeDecoder
@@ -129,6 +123,7 @@ import com.proximity.app.ui.components.AnimatedBackground
 import com.proximity.app.ui.components.GlassCard
 import com.proximity.app.ui.components.pressScale
 import com.proximity.app.ui.payment.PaymentResultScreen
+import com.proximity.app.utils.ClipboardHelper
 import com.proximity.app.utils.PermissionChecker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -137,15 +132,15 @@ import kotlinx.coroutines.withContext
 import java.util.EnumMap
 import java.util.concurrent.Executors
 
-class QrScannerActivity : ComponentActivity() {
+class QrScannerActivity : ComponentActivity(), KeepAccessibilityOnBackground {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val app = application as AppCore
-        val curSettings = app.services.preferencesStore.settingsFlow.value
+        val services = appServices()
+        val curSettings = services.preferencesStore.settingsFlow.value
 
-        if (curSettings.isJioPrimarySim) {
+        if (!curSettings.supportsUssd99) {
             Toast.makeText(this, R.string.testcfg_jio_no_ussd, Toast.LENGTH_SHORT).show()
             finish()
             return
@@ -157,15 +152,15 @@ class QrScannerActivity : ComponentActivity() {
         }
 
         setContent {
-            val settings by app.services.preferencesStore.settingsFlow.collectAsState()
-            val paymentState by app.services.paymentLifecycleManager.state.collectAsState()
+            val settings by services.preferencesStore.settingsFlow.collectAsState()
+            val paymentState by services.paymentLifecycleManager.state.collectAsState()
 
             AppTheme(settings = settings) {
                 QrScannerAndUssdFlow(
                     configuredBankName = settings.selectedBankDisplayName,
                     paymentState = paymentState,
                     onStartUssdSession = { decodedQr ->
-                        app.services.paymentLifecycleManager.startNewSession(
+                        services.paymentLifecycleManager.startNewSession(
                             channel = PaymentChannel.USSD_99,
                             recipientName = decodedQr.payeeName,
                             phoneNumber = null,
@@ -175,20 +170,20 @@ class QrScannerActivity : ComponentActivity() {
                         )
                     },
                     onMarkInProgress = {
-                        app.services.paymentLifecycleManager.markCallOrUssdInProgress()
+                        services.paymentLifecycleManager.markCallOrUssdInProgress()
                     },
                     onMarkWaitingForVerification = {
-                        app.services.appScope.launch {
-                            app.services.paymentLifecycleManager.transitionToWaitingForVerification(
+                        services.appScope.launch {
+                            services.paymentLifecycleManager.transitionToWaitingForVerification(
                                 startQrGraceTimer = true
                             )
                         }
                     },
                     onTerminateSession = {
-                        app.services.paymentLifecycleManager.cancelCurrentPaymentAsync("Terminated by user")
+                        services.paymentLifecycleManager.cancelCurrentPaymentAsync("Terminated by user")
                     },
                     onNavigateToResult = { record ->
-                        clearSensitiveClipboard(this@QrScannerActivity)
+                        ClipboardHelper.clear(this@QrScannerActivity)
                         UssdDialogReaderService.disableService()
                         startActivity(
                             Intent(this@QrScannerActivity, PaymentResultScreen::class.java).apply {
@@ -198,7 +193,7 @@ class QrScannerActivity : ComponentActivity() {
                         finish()
                     },
                     onCloseScanner = {
-                        clearSensitiveClipboard(this@QrScannerActivity)
+                        ClipboardHelper.clear(this@QrScannerActivity)
                         UssdDialogReaderService.disableService()
                         finish()
                     }
@@ -209,34 +204,9 @@ class QrScannerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (isFinishing) {
-            clearSensitiveClipboard(this)
+            ClipboardHelper.clear(this)
         }
         super.onDestroy()
-    }
-
-    companion object {
-        fun copySensitiveVpaToClipboard(context: Context, vpa: String) {
-            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-            val clip = ClipData.newPlainText("UPI VPA", vpa)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                clip.description.extras = PersistableBundle().apply {
-                    putBoolean("android.content.extra.IS_SENSITIVE", true)
-                }
-            }
-            cm.setPrimaryClip(clip)
-        }
-
-        fun clearSensitiveClipboard(context: Context) {
-            try {
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    cm.clearPrimaryClip()
-                } else {
-                    cm.setPrimaryClip(ClipData.newPlainText("", ""))
-                }
-            } catch (_: Exception) {
-            }
-        }
     }
 }
 
@@ -341,7 +311,7 @@ fun QrScannerAndUssdFlow(
             val session = onStartUssdSession(qr)
             activeSessionEntity = session
             activeTransactionId = session.transactionId
-            QrScannerActivity.copySensitiveVpaToClipboard(context, qr.vpa)
+            ClipboardHelper.copyText(context, "UPI VPA", qr.vpa, sensitive = true)
             ussdStatusRes = R.string.ussd_status_processing
             delay(1000L)
             ussdStatusRes = R.string.ussd_status_calling_bank
@@ -351,8 +321,13 @@ fun QrScannerAndUssdFlow(
             try {
                 context.startActivity(Intent(Intent.ACTION_CALL, ussdUri))
             } catch (_: SecurityException) {
-                context.startActivity(Intent(Intent.ACTION_DIAL, ussdUri))
+                try {
+                    context.startActivity(Intent(Intent.ACTION_DIAL, ussdUri))
+                } catch (_: Exception) {
+                    Toast.makeText(context, R.string.error_no_dialer_app, Toast.LENGTH_SHORT).show()
+                }
             } catch (_: Exception) {
+                Toast.makeText(context, R.string.error_no_dialer_app, Toast.LENGTH_SHORT).show()
             }
 
             delay(800L)

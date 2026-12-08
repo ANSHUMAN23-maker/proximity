@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.accessibility
 
 import android.accessibilityservice.AccessibilityService
@@ -12,8 +9,8 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
-import com.proximity.app.AppCore
 import com.proximity.app.BuildConfig
+import com.proximity.app.dependency.appServices
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,10 +31,7 @@ class UssdDialogReaderService : AccessibilityService() {
         var ussdPaymentActive: Boolean = false
 
         @Volatile
-        var latestResult: UssdDetectionResult? = null
-
-        @Volatile
-        var ussdCallback: ((UssdDetectionResult) -> Unit)? = null
+        var ussdCallback: ((List<String>) -> Unit)? = null
 
         @Volatile
         var isServiceConnected: Boolean = false
@@ -46,7 +40,6 @@ class UssdDialogReaderService : AccessibilityService() {
         private var instance: UssdDialogReaderService? = null
 
         fun reset() {
-            latestResult = null
             ussdCallback = null
             if (BuildConfig.DEBUG) {
                 Log.d(TAG, "UssdDialogReaderService state reset")
@@ -60,7 +53,6 @@ class UssdDialogReaderService : AccessibilityService() {
                 }
                 instance?.disableSelf()
                 instance = null
-                latestResult = null
                 ussdCallback = null
                 ussdPaymentActive = false
                 isServiceConnected = false
@@ -202,19 +194,12 @@ class UssdDialogReaderService : AccessibilityService() {
         val distinctTexts = texts.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         if (distinctTexts.isEmpty()) return
 
-        val dialogText = distinctTexts.joinToString(" | ")
-        val parsed = UssdDialogAnalyzer.parsePaymentResult(dialogText)
-        val merged = parsed.mergeWithPrevious(latestResult)
-        latestResult = merged
+        ussdCallback?.invoke(distinctTexts)
 
-        if (merged.status != UssdDetectionStatus.UNKNOWN) {
-            ussdCallback?.invoke(merged)
-        }
-
-        val app = applicationContext as? AppCore
-        if (app != null && app.services.paymentLifecycleManager.isUssdPaymentInFlight()) {
+        val services = runCatching { applicationContext.appServices() }.getOrNull()
+        if (services != null && services.paymentLifecycleManager.isUssdPaymentInFlight()) {
             serviceScope.launch {
-                app.services.paymentLifecycleManager.ingestUssdAccessibilityEvent(distinctTexts)
+                services.paymentLifecycleManager.ingestUssdAccessibilityEvent(distinctTexts)
             }
         }
     }
@@ -227,7 +212,7 @@ class UssdDialogReaderService : AccessibilityService() {
     ) {
         if (node == null || depth > MAX_NODE_DEPTH) return
         if (!visited.add(node)) return
-        // NEVER capture password / PIN input fields
+
         if (node.isPassword) return
 
         node.text?.toString()?.takeIf { it.isNotBlank() }?.let { texts.add(it) }

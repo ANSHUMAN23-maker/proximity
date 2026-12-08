@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.dependency
 
 import android.content.Context
@@ -10,7 +7,6 @@ import com.proximity.app.data.RoomPaymentRecordStore
 import com.proximity.app.data.UserPreferencesStore
 import com.proximity.app.payment.PaymentLifecycleManager
 import com.proximity.app.receivers.PaymentAlertPublisher
-import com.proximity.app.telephony.CallAccountRegistrar
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +46,6 @@ class ServiceRegistry(
                 paymentLifecycleManager.hydratePendingSessionIfNeeded()
             }
             PaymentAlertPublisher.ensureChannel(appContext)
-            CallAccountRegistrar.registerPhoneAccountIfSupported(appContext)
         }
     }
 

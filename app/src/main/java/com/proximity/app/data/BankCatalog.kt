@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.data
 
 import androidx.annotation.StringRes
@@ -41,25 +38,33 @@ data class TelecomOperator(
     val subtitle: String,
     val portalDomain: String,
     val portalUrl: String,
-    val supportsUssd99: Boolean
+    val supportsUssd99: Boolean,
+    val upi123IvrNumber: String
 )
 
 object OperatorCatalog {
+    const val DEFAULT_UPI123_IVR = "08045163666"
+    const val JIO_UPI123_IVR = "08045163581"
+
     val JIO = TelecomOperator(
         id = "jio", title = "Reliance Jio", subtitle = "Jio 4G / 5G",
-        portalDomain = "www.jio.com", portalUrl = "https://www.jio.com", supportsUssd99 = false
+        portalDomain = "www.jio.com", portalUrl = "https://www.jio.com",
+        supportsUssd99 = false, upi123IvrNumber = JIO_UPI123_IVR
     )
     val AIRTEL = TelecomOperator(
         id = "airtel", title = "Airtel", subtitle = "Airtel India",
-        portalDomain = "www.airtel.in", portalUrl = "https://www.airtel.in", supportsUssd99 = true
+        portalDomain = "www.airtel.in", portalUrl = "https://www.airtel.in",
+        supportsUssd99 = true, upi123IvrNumber = DEFAULT_UPI123_IVR
     )
     val VODAFONE = TelecomOperator(
         id = "vodafone", title = "Vodafone Idea", subtitle = "Vi India",
-        portalDomain = "www.myvi.in", portalUrl = "https://www.myvi.in", supportsUssd99 = true
+        portalDomain = "www.myvi.in", portalUrl = "https://www.myvi.in",
+        supportsUssd99 = true, upi123IvrNumber = DEFAULT_UPI123_IVR
     )
     val BSNL = TelecomOperator(
         id = "bsnl", title = "BSNL", subtitle = "Bharat Sanchar Nigam Limited",
-        portalDomain = "www.bsnl.co.in", portalUrl = "https://www.bsnl.co.in", supportsUssd99 = true
+        portalDomain = "www.bsnl.co.in", portalUrl = "https://www.bsnl.co.in",
+        supportsUssd99 = true, upi123IvrNumber = DEFAULT_UPI123_IVR
     )
 
     val ALL_OPERATORS: List<TelecomOperator> = listOf(JIO, AIRTEL, VODAFONE, BSNL)
@@ -75,5 +80,7 @@ object OperatorCatalog {
         }
     }
 
-    fun isJio(rawId: String?): Boolean = findById(rawId)?.id == "jio"
+    fun supportsUssd(rawId: String?): Boolean = findById(rawId)?.supportsUssd99 ?: true
+
+    fun ivrNumberFor(rawId: String?): String = findById(rawId)?.upi123IvrNumber ?: DEFAULT_UPI123_IVR
 }

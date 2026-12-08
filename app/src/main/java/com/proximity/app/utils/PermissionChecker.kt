@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.utils
 
 import android.Manifest
@@ -18,7 +15,6 @@ object PermissionChecker {
         val list = mutableListOf(
             Manifest.permission.CALL_PHONE,
             Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.ANSWER_PHONE_CALLS,
             Manifest.permission.CAMERA,
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.RECEIVE_SMS
@@ -33,7 +29,6 @@ object PermissionChecker {
         val essential = mutableListOf(
             Manifest.permission.CALL_PHONE,
             Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.ANSWER_PHONE_CALLS,
             Manifest.permission.CAMERA,
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.RECEIVE_SMS
@@ -43,6 +38,9 @@ object PermissionChecker {
         }
         return essential.all { isGranted(context, it) }
     }
+
+    fun areEssentialOnboardingPermissionsGranted(context: Context): Boolean =
+        isPhoneGranted(context) && isCameraGranted(context)
 
     fun isGranted(context: Context, permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -63,13 +61,6 @@ object PermissionChecker {
     fun isNotificationsGranted(context: Context): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             isGranted(context, Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            true
-        }
-
-    fun canDrawOverlays(context: Context): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            Settings.canDrawOverlays(context)
         } else {
             true
         }

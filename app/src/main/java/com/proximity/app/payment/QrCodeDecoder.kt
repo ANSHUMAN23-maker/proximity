@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.payment
 
 import java.math.BigDecimal
@@ -37,7 +34,6 @@ object QrCodeDecoder {
             return DecodeResult.Invalid(DecodeReason.EMPTY)
         }
 
-        // Standalone VPA support
         if (!trimmed.contains("://") && trimmed.contains("@") && !trimmed.contains(" ")) {
             return if (VPA_REGEX.matches(trimmed)) {
                 DecodeResult.Success(

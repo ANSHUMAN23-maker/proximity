@@ -26,13 +26,13 @@ kotlin {
 
 android {
     namespace = "com.proximity.app"
-    compileSdk = 35
-    buildToolsVersion = "35.0.0"
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "com.proximity.app"
+        applicationId = "com.anshuman.proximity.app"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 5
         versionName = "1.0.0"
         vectorDrawables { useSupportLibrary = true }

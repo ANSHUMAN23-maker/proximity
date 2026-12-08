@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.telephony
 
 import android.content.Context
@@ -109,9 +106,6 @@ class CallMonitor(private val context: Context) {
 
     @Suppress("MissingPermission")
     fun terminateActiveCall(): Boolean {
-        if (CallRouterService.disconnectActiveConnection()) {
-            return true
-        }
         return try {
             val telecom = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
             @Suppress("DEPRECATION")

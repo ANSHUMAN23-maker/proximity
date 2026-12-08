@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.payment.sms
 
 import com.proximity.app.utils.CurrencyFormat
@@ -52,7 +49,7 @@ object BankMessageAnalyzer {
         val senderRegexes = keywords.map { kw ->
             Regex("""\b${Regex.escape(kw)}\b""", RegexOption.IGNORE_CASE)
         }
-        // Short common words like "bob" are excluded from raw SMS body matching unless paired in sender/full phrase.
+
         val bodyRegexes = keywords.filterNot { it == "bob" }.map { kw ->
             Regex("""\b${Regex.escape(kw)}\b""", RegexOption.IGNORE_CASE)
         }
@@ -131,9 +128,6 @@ object BankMessageAnalyzer {
         val bankName = identifyBank(sender, body) ?: return null
         val lowerBody = body.lowercase()
 
-        // Explicit account-debit verbs take precedence over CREDIT so dual-sided templates
-        // ("Acct XX556 debited for Rs 500 ...; KIRANA STORE credited") are classified as DEBIT,
-        // while incoming transfers with "credited to your A/c" remain CREDIT.
         val isFailure = FAILURE_KEYWORDS.any { lowerBody.contains(it) }
         val hasExplicitDebit = EXPLICIT_DEBIT_REGEX.containsMatchIn(body)
         val hasDebit = DEBIT_REGEX.containsMatchIn(body)

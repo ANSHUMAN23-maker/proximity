@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.payment
 
 import com.proximity.app.accessibility.UssdDetectionResult
@@ -61,15 +58,7 @@ class PaymentLifecycleManager(
     private val onDisableUssdAccessibility: () -> Unit = { UssdDialogReaderService.disableService() },
     private val onPostPaymentNotification: (PaymentRecord) -> Unit = {}
 ) {
-    companion object {
-        const val VERIFICATION_DEADLINE_MS = AppLimits.VERIFICATION_DEADLINE_MS
-        const val SMS_WINDOW_DURATION_MS = AppLimits.SMS_WINDOW_DURATION_MS
-        const val QR_RETURN_GRACE_MS = AppLimits.QR_RETURN_GRACE_MS
-        const val MIN_UPI123_CALL_DURATION_MS = AppLimits.MIN_UPI123_CALL_DURATION_MS
-    }
-
     private val mutex = Mutex()
-    private val windowMonitor = PaymentWindowMonitor()
     private val smsDeduplicator = SmsDeduplicator(AppLimits.SMS_DEDUP_WINDOW_MS)
 
     private val _state = MutableStateFlow<PaymentState>(PaymentState.Idle)
@@ -82,9 +71,6 @@ class PaymentLifecycleManager(
     private var lastMergedUssdDialog: UssdDetectionResult? = null
 
     @Volatile
-    private var smsWindowCloseAtMillis: Long = 0L
-
-    @Volatile
     private var ussdInFlightFlag: Boolean = false
 
     private var smsWindowExpiryJob: Job? = null
@@ -92,7 +78,6 @@ class PaymentLifecycleManager(
 
     private fun updateFastFlagsLocked(newState: PaymentState) {
         val current = activeSession
-        smsWindowCloseAtMillis = current?.smsWindowCloseMillis ?: 0L
         ussdInFlightFlag = current != null &&
             current.channel == PaymentChannel.USSD_99 &&
             (newState is PaymentState.Initiating ||
@@ -100,15 +85,11 @@ class PaymentLifecycleManager(
                 newState is PaymentState.WaitingForVerification)
     }
 
-    /**
-     * Restores an unexpired PENDING transaction after process death so incoming bank SMS
-     * messages can still reconcile the active window without holding a lock across suspension points.
-     */
     suspend fun hydratePendingSessionIfNeeded(nowMillis: Long = System.currentTimeMillis()) = mutex.withLock {
         if (activeSession != null) return@withLock
         recordStore.expireStalePending(nowMillis)
         val pending = recordStore.getLatestPending() ?: return@withLock
-        val windowClose = pending.timestampMillis + SMS_WINDOW_DURATION_MS
+        val windowClose = pending.timestampMillis + AppLimits.SMS_WINDOW_DURATION_MS
         if (nowMillis > windowClose || nowMillis > pending.verificationDeadlineMillis) {
             val expired = pending.copy(status = PaymentRecordStatus.UNVERIFIED)
             recordStore.upsert(expired)
@@ -127,7 +108,6 @@ class PaymentLifecycleManager(
             smsWindowCloseMillis = windowClose
         )
         activeSession = restored
-        windowMonitor.armWindow(pending.timestampMillis)
         val waitingState = PaymentState.WaitingForVerification(restored)
         _state.value = waitingState
         updateFastFlagsLocked(waitingState)
@@ -148,8 +128,8 @@ class PaymentLifecycleManager(
     }
 
     fun isSmsWindowOpen(nowMillis: Long = System.currentTimeMillis()): Boolean {
-        val closeMillis = smsWindowCloseAtMillis
-        return closeMillis > 0L && windowMonitor.isWindowOpen(nowMillis) && nowMillis <= closeMillis
+        val current = activeSession ?: return false
+        return nowMillis in current.startedAtMillis..current.smsWindowCloseMillis
     }
 
     fun isUssdPaymentInFlight(): Boolean = ussdInFlightFlag
@@ -185,7 +165,7 @@ class PaymentLifecycleManager(
             expectedAmountRupees = amountRupees.ifBlank { "0.00" },
             configuredBankName = configuredBankName,
             startedAtMillis = nowMillis,
-            smsWindowCloseMillis = nowMillis + SMS_WINDOW_DURATION_MS
+            smsWindowCloseMillis = nowMillis + AppLimits.SMS_WINDOW_DURATION_MS
         )
 
         val pendingRecord = PaymentRecord(
@@ -199,13 +179,12 @@ class PaymentLifecycleManager(
             status = PaymentRecordStatus.PENDING,
             channel = channel,
             timestampMillis = nowMillis,
-            verificationDeadlineMillis = nowMillis + VERIFICATION_DEADLINE_MS,
+            verificationDeadlineMillis = nowMillis + AppLimits.VERIFICATION_DEADLINE_MS,
             bankConfirmationExcerpt = null
         )
         recordStore.upsert(pendingRecord)
 
         activeSession = session
-        windowMonitor.armWindow(nowMillis)
         if (channel == PaymentChannel.USSD_99) {
             UssdDialogReaderService.reset()
             UssdDialogReaderService.ussdPaymentActive = true
@@ -215,7 +194,7 @@ class PaymentLifecycleManager(
         updateFastFlagsLocked(initiating)
 
         smsWindowExpiryJob = scope.launch {
-            delay(SMS_WINDOW_DURATION_MS)
+            delay(AppLimits.SMS_WINDOW_DURATION_MS)
             onSmsWindowTimedOut(txnId)
         }
 
@@ -246,14 +225,13 @@ class PaymentLifecycleManager(
             val targetTxnId = current.transactionId
             qrGraceJob?.cancel()
             qrGraceJob = scope.launch {
-                delay(QR_RETURN_GRACE_MS)
+                delay(AppLimits.QR_RETURN_GRACE_MS)
                 mutex.withLock {
                     val curState = _state.value
                     val curSession = activeSession
                     if (curState is PaymentState.WaitingForVerification && curSession?.transactionId == targetTxnId) {
                         smsWindowExpiryJob?.cancel()
                         activeSession = null
-                        windowMonitor.disarmWindow()
                         onDisableUssdAccessibility()
                         val row = recordStore.getById(targetTxnId)
                         if (row != null && row.status == PaymentRecordStatus.PENDING) {
@@ -276,7 +254,7 @@ class PaymentLifecycleManager(
     }
 
     suspend fun onUpi123CallEnded(callDurationMillis: Long) {
-        if (callDurationMillis < MIN_UPI123_CALL_DURATION_MS) {
+        if (callDurationMillis < AppLimits.MIN_UPI123_CALL_DURATION_MS) {
             cancelCurrentPayment("Call ended before 5-second minimum duration")
         } else {
             transitionToWaitingForVerification(startQrGraceTimer = false)
@@ -294,7 +272,6 @@ class PaymentLifecycleManager(
         qrGraceJob?.cancel()
         smsWindowExpiryJob?.cancel()
         activeSession = null
-        windowMonitor.disarmWindow()
         onDisableUssdAccessibility()
 
         val row = recordStore.getById(current.transactionId)
@@ -381,7 +358,6 @@ class PaymentLifecycleManager(
         ) {
             smsWindowExpiryJob?.cancel()
             activeSession = null
-            windowMonitor.disarmWindow()
             onDisableUssdAccessibility()
         }
 
@@ -446,7 +422,6 @@ class PaymentLifecycleManager(
         qrGraceJob?.cancel()
         smsWindowExpiryJob?.cancel()
         activeSession = null
-        windowMonitor.disarmWindow()
         onDisableUssdAccessibility()
 
         val nextState = when (newStatus) {
@@ -465,7 +440,6 @@ class PaymentLifecycleManager(
         if (current.transactionId != expectedTxnId) return@withLock
         if (_state.value is PaymentState.Success) return@withLock
         activeSession = null
-        windowMonitor.disarmWindow()
         onDisableUssdAccessibility()
 
         val row = recordStore.getById(current.transactionId)

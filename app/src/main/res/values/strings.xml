@@ -16,7 +16,6 @@
     <string name="action_ok">OK</string>
     <string name="action_allow">Allow</string>
     <string name="action_grant">Grant</string>
-    <string name="badge_granted">Granted</string>
     <string name="badge_allowed">Allowed</string>
     <string name="action_open_settings">Open Settings</string>
     <string name="setup_permissions_denied_hint">If the prompt doesn\'t appear, please enable permissions in App Settings.</string>
@@ -55,7 +54,9 @@
     <string name="setup_tagline_3">Simple payments, closer to you.</string>
     <string name="setup_agree_prefix">I agree to the </string>
     <string name="setup_terms_link">Terms &amp; Conditions</string>
-    <string name="setup_accept_terms_helper">Accept the terms to continue.</string>
+    <string name="setup_and_connector"> and </string>
+    <string name="setup_privacy_link">Privacy Policy</string>
+    <string name="setup_accept_terms_helper">Accept the Terms &amp; Privacy Policy to continue.</string>
     <string name="setup_choose_your_bank">Choose your bank</string>
     <string name="setup_select_bank">Select Bank</string>
     <string name="setup_choose_bank_subtitle">Choose your primary bank linked to UPI for offline payments.</string>
@@ -72,8 +73,6 @@
     <string name="setup_rule_3_body">Confirm the recipient\'s name and mobile number or QR details before sending a payment.</string>
     <string name="setup_permissions_title">App Permissions</string>
     <string name="setup_permissions_subtitle">Proximity needs these permissions to automatically and securely make USSD payments for you.</string>
-    <string name="setup_core_permissions_card_title">Core App Permissions</string>
-    <string name="setup_core_permissions_card_body">Phone calls, call state, audio control, camera for QR scanning, contacts picker, vibration, incoming bank SMS confirmation, and payment notifications.</string>
     <string name="setup_complete_button">Complete Setup</string>
     <string name="testcfg_title">System Tests</string>
     <string name="testcfg_ussd_card_title">Set up *99#</string>
@@ -105,7 +104,7 @@
     <string name="home_greeting_3">Greetings, the internetless one</string>
     <string name="home_greeting_4">Greetings, no recharge?</string>
     <string name="home_greeting_5">Greetings, your UPI didn\'t work?</string>
-    <string name="home_greeting_6">Greetings, wanna touch some grass?</string>
+    <string name="home_greeting_6">Greetings, offline payments ready</string>
     <string name="home_greeting_7">Greetings, the one who never knew recharge</string>
     <string name="home_greeting_8">Greetings, I think you\'ve exhausted your data</string>
     <string name="home_greeting_9">Greetings, I think you\'re dataless</string>
@@ -115,9 +114,6 @@
     <string name="home_pay_contact">Pay Contact</string>
     <string name="home_setup_upi123">Set up UPI 123 IVR</string>
     <string name="home_recharge">Recharge</string>
-    <string name="home_rewards_title">Rewards &amp; Cashback</string>
-    <string name="home_rewards_subtitle">Earn scratch cards on offline payments</string>
-    <string name="home_rewards_toast">Rewards &amp; Cashback &#8212; Coming Soon! Earn scratch cards on offline payments.</string>
     <string name="sms_rationale_title">SMS Confirmation Permission</string>
     <string name="sms_rationale_body">Proximity requires RECEIVE_SMS permission to detect your bank\'s confirmation message while an active payment is in progress. Proximity never reads your SMS inbox.</string>
     <string name="qr_invalid_banner">Not a valid UPI payment QR &#8212; %1$s. Try another code.</string>
@@ -153,7 +149,7 @@
     <string name="pay_contact_step1_title">Pay a number</string>
     <string name="pay_contact_step1_help_toast">Enter a 10-digit mobile number to pay via UPI 123</string>
     <string name="pay_contact_who_headline">Who are you paying?</string>
-    <string name="pay_contact_who_subtitle">Enter their mobile number. We\'ll find their proximity account.</string>
+    <string name="pay_contact_who_subtitle">Enter their 10-digit mobile number to pay via UPI 123Pay.</string>
     <string name="pay_contact_prefix_in">IN +91</string>
     <string name="pay_contact_phone_placeholder">123 456 7890</string>
     <string name="pay_contact_choose_contacts">Choose from contacts</string>
@@ -172,6 +168,7 @@
     <string name="error_amount_whole_rupees_only">Enter a whole rupee amount &#8212; the IVR cannot dial paise.</string>
     <string name="error_invalid_phone_number">Enter a valid 10-digit phone number.</string>
     <string name="error_dial_failed">Could not start the payment call. Please check phone permissions and try again.</string>
+    <string name="error_no_dialer_app">No phone dialer app is available on this device.</string>
     <string name="guidance_headline">Authorize via Call</string>
     <string name="guidance_transfer_recipient">Transfer recipient</string>
     <string name="guidance_card1_title">Receive Automated Bank Call</string>
@@ -208,6 +205,10 @@
     <string name="history_title">Transactions</string>
     <string name="history_search_placeholder">Search by name or number&#8230;</string>
     <string name="history_error_title">Something went wrong</string>
+    <string name="history_reset_vault">Reset Local Vault</string>
+    <string name="history_reset_vault_title">Reset encrypted vault?</string>
+    <string name="history_reset_vault_body">Your device keystore key could not be recovered. Resetting clears unreadable local history so you can record new transactions.</string>
+    <string name="history_reset_vault_confirm">Reset Vault</string>
     <string name="history_empty_title">No transactions yet</string>
     <string name="history_empty_search_title">No matching transactions</string>
     <string name="history_empty_subtitle">Your offline QR and UPI 123Pay payments will appear here.</string>
@@ -265,11 +266,16 @@
     <string name="settings_perm_notifications">Notifications</string>
     <string name="settings_about_version">Version</string>
     <string name="settings_about_android">Android</string>
+    <string name="settings_about_privacy">Privacy Policy</string>
+    <string name="settings_about_terms">Terms &amp; Conditions</string>
+    <string name="settings_about_faq">Help &amp; FAQs</string>
+    <string name="settings_about_support">Support</string>
+    <string name="settings_support_email">teamsproximity@gmail.com</string>
+    <string name="settings_about_view">View</string>
     <string name="recharge_toolbar_title">%1$s Portal</string>
     <string name="recharge_web_error_title">Portal didn\'t load</string>
     <string name="recharge_web_error_body">Check your SIM signal or retry loading your operator\'s recharge portal.</string>
     <string name="recharge_action_retry">Retry</string>
-    <string name="recharge_ssl_notice">Operator captive portal SSL certificate accepted for %1$s</string>
     <string name="recharge_success_title">Recharge Confirmed?</string>
     <string name="recharge_success_body">Your recharge transaction was detected. Returning to Proximity&#8230;</string>
     <string name="notif_channel_payment_results">Payment results</string>
@@ -282,6 +288,7 @@
     <string name="faq_search_placeholder">Search questions or keywords...</string>
     <string name="faq_empty_search">No FAQs found matching \"%1$s\"</string>
     <string name="terms_title">Terms &amp; Conditions</string>
+    <string name="privacy_title">Privacy Policy</string>
     <string name="settings_title">Settings</string>
     <string name="setup_perm_phone_desc">Make USSD &amp; UPI 123Pay calls for offline payments</string>
     <string name="setup_perm_camera_desc">Scan merchant and contact UPI QR codes</string>
@@ -293,6 +300,6 @@
     <string name="upi123_notification_title">UPI 123Pay payment in progress</string>
     <string name="upi123_notification_body">Payment to %1$s (₹%2$s) — return to Proximity to complete</string>
     <string name="upi123_notification_channel_name">UPI 123Pay Processing</string>
-    <string name="upi123_notification_channel_desc">Full-screen notification for UPI 123Pay payment processing</string>
+    <string name="upi123_notification_channel_desc">Heads-up notification for UPI 123Pay payment processing</string>
     <string name="notification_permission_denied">Notifications permission is required to receive payment receipts and transaction updates</string>
 </resources>

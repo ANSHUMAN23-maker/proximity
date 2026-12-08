@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.data
 
 import android.content.Context
@@ -22,7 +19,7 @@ import javax.crypto.spec.GCMParameterSpec
 object VaultKeyManager {
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "vault_db_master_key_v1"
-    private const val PREFS_NAME = "vault_key_store"
+    internal const val PREFS_NAME = "vault_key_store"
     private const val PREF_WRAPPED_KEY = "wrapped_passphrase"
     private const val PREF_IV = "wrapped_iv"
     private const val GCM_TAG_BITS = 128

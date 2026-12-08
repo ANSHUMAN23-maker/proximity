@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.data
 
 import android.content.Context
@@ -22,17 +19,19 @@ data class UserSettings(
     val pureBlackEnabled: Boolean = false,
     val liquidGlassEnabled: Boolean = true,
     val ussdAccessibilityPrefEnabled: Boolean = false,
-    val promptedNotificationPermissionOnce: Boolean = false,
-    val selectedOperator: String = ""
+    val promptedNotificationPermissionOnce: Boolean = false
 ) {
     val selectedBankDisplayName: String
         get() = BankCatalog.displayNameFor(selectedBankId)
 
-    val isJioPrimarySim: Boolean
-        get() = OperatorCatalog.isJio(primarySimCarrierId)
+    val supportsUssd99: Boolean
+        get() = OperatorCatalog.supportsUssd(primarySimCarrierId)
+
+    val upi123IvrNumber: String
+        get() = OperatorCatalog.ivrNumberFor(primarySimCarrierId)
 
     val isUssdWaivedOrBlocked: Boolean
-        get() = isJioPrimarySim || ussdReportedNotWorking
+        get() = !supportsUssd99 || ussdReportedNotWorking
 
     val isScanQrUnlocked: Boolean
         get() = ussdTestPassed && !isUssdWaivedOrBlocked
@@ -63,8 +62,7 @@ class UserPreferencesStore(context: Context) {
             pureBlackEnabled = prefs.getBoolean("pure_black_enabled", false),
             liquidGlassEnabled = prefs.getBoolean("liquid_glass_enabled", true),
             ussdAccessibilityPrefEnabled = prefs.getBoolean("ussd_accessibility_pref", false),
-            promptedNotificationPermissionOnce = prefs.getBoolean("prompted_notif_once", false),
-            selectedOperator = prefs.getString("selected_operator", "") ?: ""
+            promptedNotificationPermissionOnce = prefs.getBoolean("prompted_notif_once", false)
         )
     }
 
@@ -84,23 +82,18 @@ class UserPreferencesStore(context: Context) {
                 .putBoolean("liquid_glass_enabled", updated.liquidGlassEnabled)
                 .putBoolean("ussd_accessibility_pref", updated.ussdAccessibilityPrefEnabled)
                 .putBoolean("prompted_notif_once", updated.promptedNotificationPermissionOnce)
-                .putString("selected_operator", updated.selectedOperator)
                 .apply()
             _settingsFlow.value = updated
         }
     }
 
-    fun getTestResults(): TestResults {
-        val current = _settingsFlow.value
-        return TestResults(
-            ussdEnabled = current.ussdTestPassed,
-            upi123Enabled = current.upi123TestPassed
-        )
+    fun selectPrimaryCarrier(operatorId: String) {
+        val ussdSupported = OperatorCatalog.supportsUssd(operatorId)
+        update {
+            it.copy(
+                primarySimCarrierId = operatorId,
+                ussdTestPassed = if (ussdSupported) it.ussdTestPassed else false
+            )
+        }
     }
-
-    fun saveTestResults(ussd: Boolean, upi123: Boolean) {
-        update { it.copy(ussdTestPassed = ussd, upi123TestPassed = upi123) }
-    }
-
-    data class TestResults(val ussdEnabled: Boolean, val upi123Enabled: Boolean)
 }

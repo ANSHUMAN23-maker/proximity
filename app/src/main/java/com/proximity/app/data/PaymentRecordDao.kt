@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.data
 
 import androidx.room.Dao
@@ -25,23 +22,6 @@ interface PaymentRecordDao {
     suspend fun upsert(record: PaymentRecord)
 
     @Query(
-        "UPDATE payment_records SET status = :newStatus, " +
-            "bankReferenceId = COALESCE(:refId, bankReferenceId), " +
-            "recipientName = COALESCE(:recipientName, recipientName), " +
-            "bankName = COALESCE(:bankName, bankName), " +
-            "bankConfirmationExcerpt = COALESCE(:excerpt, bankConfirmationExcerpt) " +
-            "WHERE id = :id"
-    )
-    suspend fun updateOutcome(
-        id: String,
-        newStatus: PaymentRecordStatus,
-        refId: String?,
-        recipientName: String?,
-        bankName: String?,
-        excerpt: String?
-    )
-
-    @Query(
         "UPDATE payment_records SET status = 'UNVERIFIED' " +
             "WHERE status = 'PENDING' AND verificationDeadlineMillis < :nowMillis"
     )
@@ -49,9 +29,6 @@ interface PaymentRecordDao {
 
     @Query("DELETE FROM payment_records WHERE id = :id")
     suspend fun deleteById(id: String)
-
-    @Query("DELETE FROM payment_records")
-    suspend fun deleteAll()
 }
 
 interface PaymentRecordStore {

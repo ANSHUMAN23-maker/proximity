@@ -1,13 +1,7 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.history
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -75,10 +69,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.view.WindowCompat
-import com.proximity.app.AppCore
 import com.proximity.app.R
+import com.proximity.app.data.LocalVaultDatabase
 import com.proximity.app.data.PaymentRecord
 import com.proximity.app.data.PaymentRecordStatus
+import com.proximity.app.dependency.appServices
 import com.proximity.app.theme.AppTheme
 import com.proximity.app.theme.AppVisualTokens
 import com.proximity.app.theme.ColorTokens
@@ -89,6 +84,7 @@ import com.proximity.app.ui.components.CurrencyDisplay
 import com.proximity.app.ui.components.ErrorCrossGraphic
 import com.proximity.app.ui.components.GlassCard
 import com.proximity.app.ui.components.pressScale
+import com.proximity.app.utils.ClipboardHelper
 import com.proximity.app.utils.CurrencyFormat
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
@@ -104,10 +100,10 @@ class TransactionHistoryScreen : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val app = application as AppCore
+        val services = appServices()
 
         setContent {
-            val settings by app.services.preferencesStore.settingsFlow.collectAsState()
+            val settings by services.preferencesStore.settingsFlow.collectAsState()
             AppTheme(settings = settings) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     AnimatedBackground(modifier = Modifier.fillMaxSize())
@@ -124,7 +120,7 @@ fun TransactionHistoryContent() {
     val context = LocalContext.current
     val visuals = LocalAppVisuals.current
     val scope = rememberCoroutineScope()
-    val app = context.applicationContext as AppCore
+    val services = remember(context) { context.appServices() }
 
     var records by remember { mutableStateOf<List<PaymentRecord>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -134,6 +130,7 @@ fun TransactionHistoryContent() {
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedRecord by remember { mutableStateOf<PaymentRecord?>(null) }
+    var showVaultResetConfirm by remember { mutableStateOf(false) }
 
     BackHandler(enabled = searchExpanded) {
         searchExpanded = false
@@ -143,7 +140,7 @@ fun TransactionHistoryContent() {
     LaunchedEffect(reloadTrigger) {
         isLoading = true
         hasError = false
-        app.services.paymentRecordStore.observeRecords()
+        services.paymentRecordStore.observeRecords()
             .catch {
                 hasError = true
                 isLoading = false
@@ -293,6 +290,16 @@ fun TransactionHistoryContent() {
                     ) {
                         Text(text = stringResource(id = R.string.action_retry), color = Color.White)
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { showVaultResetConfirm = true },
+                        shape = CircleShape
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.history_reset_vault),
+                            color = visuals.statusErrorText
+                        )
+                    }
                 }
             }
 
@@ -378,6 +385,48 @@ fun TransactionHistoryContent() {
         }
     }
 
+    if (showVaultResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showVaultResetConfirm = false },
+            containerColor = visuals.highSurface,
+            title = {
+                Text(
+                    text = stringResource(id = R.string.history_reset_vault_title),
+                    fontWeight = FontWeight.Bold,
+                    color = visuals.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(id = R.string.history_reset_vault_body),
+                    color = visuals.textSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showVaultResetConfirm = false
+                        scope.launch {
+                            LocalVaultDatabase.resetCorruptedVault(context)
+                            reloadTrigger++
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = ColorTokens.StatusErrorRed)
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.history_reset_vault_confirm),
+                        color = Color.White
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showVaultResetConfirm = false }) {
+                    Text(text = stringResource(id = R.string.action_cancel), color = visuals.textSecondary)
+                }
+            }
+        )
+    }
+
     val modalRec = selectedRecord
     if (modalRec != null) {
         RecordDetailModal(
@@ -385,7 +434,7 @@ fun TransactionHistoryContent() {
             onDismiss = { selectedRecord = null },
             onDeleteConfirmed = {
                 scope.launch {
-                    app.services.paymentRecordStore.deleteById(modalRec.id)
+                    services.paymentRecordStore.deleteById(modalRec.id)
                     selectedRecord = null
                 }
             }
@@ -731,9 +780,12 @@ private fun DetailCopyableItem(label: String, value: String) {
         }
         IconButton(
             onClick = {
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                cm?.setPrimaryClip(ClipData.newPlainText(label, value))
-                Toast.makeText(context, R.string.toast_copied_to_clipboard, Toast.LENGTH_SHORT).show()
+                ClipboardHelper.copyText(
+                    context = context,
+                    label = label,
+                    text = value,
+                    toastRes = R.string.toast_copied_to_clipboard
+                )
             },
             modifier = Modifier.size(48.dp)
         ) {

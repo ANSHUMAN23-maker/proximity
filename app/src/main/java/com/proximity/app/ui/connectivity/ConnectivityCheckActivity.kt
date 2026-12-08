@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.connectivity
 
 import android.content.Intent
@@ -55,10 +52,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import com.proximity.app.AppCore
 import com.proximity.app.R
 import com.proximity.app.accessibility.UssdDialogReaderService
 import com.proximity.app.data.UserSettings
+import com.proximity.app.dependency.appServices
 import com.proximity.app.telephony.CallMonitor
 import com.proximity.app.theme.AppTheme
 import com.proximity.app.theme.ColorTokens
@@ -76,11 +73,11 @@ class ConnectivityCheckActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val app = application as AppCore
-        val coordinator = ConnectivityTestCoordinator(app.services.preferencesStore)
+        val services = appServices()
+        val coordinator = ConnectivityTestCoordinator(services.preferencesStore)
 
         setContent {
-            val settings by app.services.preferencesStore.settingsFlow.collectAsState()
+            val settings by services.preferencesStore.settingsFlow.collectAsState()
             val isInitialSetup = remember { !settings.connectivityTestsCompleted }
             AppTheme(settings = settings) {
                 ConnectivityCheckScreen(
@@ -173,9 +170,9 @@ fun ConnectivityCheckScreen(
         }
     }
 
-    val isUssdWaived = settings.isJioPrimarySim || settings.ussdReportedNotWorking
+    val isUssdWaived = !settings.supportsUssd99 || settings.ussdReportedNotWorking
     val canContinue = settings.upi123TestPassed || settings.ussdTestPassed || isUssdWaived
-    val allPassed = settings.upi123TestPassed && (settings.ussdTestPassed || settings.isJioPrimarySim)
+    val allPassed = settings.upi123TestPassed && (settings.ussdTestPassed || !settings.supportsUssd99)
 
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedBackground(modifier = Modifier.fillMaxSize())
@@ -209,7 +206,7 @@ fun ConnectivityCheckScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             val ussdSubtitle = when {
-                settings.isJioPrimarySim -> stringResource(id = R.string.testcfg_jio_no_ussd)
+                !settings.supportsUssd99 -> stringResource(id = R.string.testcfg_jio_no_ussd)
                 settings.ussdReportedNotWorking -> stringResource(id = R.string.testcfg_ussd_reported_issue)
                 else -> stringResource(id = R.string.testcfg_enable_scan_payments)
             }
@@ -218,9 +215,9 @@ fun ConnectivityCheckScreen(
                 codeBadge = "*99#",
                 subtitle = ussdSubtitle,
                 isPassed = settings.ussdTestPassed,
-                isWarning = settings.isJioPrimarySim || settings.ussdReportedNotWorking,
+                isWarning = !settings.supportsUssd99 || settings.ussdReportedNotWorking,
                 onClick = {
-                    if (settings.isJioPrimarySim) {
+                    if (!settings.supportsUssd99) {
                         Toast.makeText(context, R.string.testcfg_jio_no_ussd, Toast.LENGTH_SHORT).show()
                     } else {
                         modalState = ConnectivityModalState.USSD_INSTRUCTION

@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.payment
 
 import android.Manifest
@@ -71,8 +68,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import com.proximity.app.AppCore
 import com.proximity.app.R
+import com.proximity.app.dependency.appServices
 import com.proximity.app.payment.Upi123InputValidator
 import com.proximity.app.theme.AppTheme
 import com.proximity.app.theme.ColorTokens
@@ -90,10 +87,10 @@ class PayContactScreen : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val app = application as AppCore
+        val services = appServices()
 
         setContent {
-            val settings by app.services.preferencesStore.settingsFlow.collectAsState()
+            val settings by services.preferencesStore.settingsFlow.collectAsState()
             AppTheme(settings = settings) {
                 PayContactTwoStepFlow(
                     onBack = { finish() },

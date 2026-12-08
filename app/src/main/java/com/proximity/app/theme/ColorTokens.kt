@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.theme
 
 import androidx.compose.ui.graphics.Color
@@ -8,7 +5,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 
 object ColorTokens {
-    // Dark Mode -- Abyssal Charcoal & Midnight Slate Ramp
+
     val AbyssalCharcoal = Color(0xFF0D0D0D)
     val DarkMainBackground = Color(0xFF090D14)
     val DarkElevatedSurface = Color(0xFF101721)
@@ -23,13 +20,11 @@ object ColorTokens {
     val DarkTextDisabled = Color(0xFF64748B)
     val DarkTextOnPrimary = Color(0xFF001F1A)
 
-    // OLED Pure Black Mode Overrides
     val OledBlackBackground = Color(0xFF000000)
     val OledSurfaceContainer = Color(0xFF0A0A0A)
     val OledSurfaceContainerHigh = Color(0xFF141414)
     val OledSurfaceContainerHighest = Color(0xFF1E1E1E)
 
-    // Light Mode -- Clean Slate Ramp
     val LightMainBackground = Color(0xFFF8FAFC)
     val LightSurfaceCard = Color(0xFFFFFFFF)
     val LightSurfaceVariant = Color(0xFFF1F5F9)
@@ -40,7 +35,6 @@ object ColorTokens {
     val LightOutline = Color(0xFFCBD5E1)
     val LightTealSelectedTint = Color(0xFFE6F5F2)
 
-    // Brand & Semantic Status Accents
     val BrandTeal = Color(0xFF007A68)
     val PressedDarkTeal = Color(0xFF005F51)
     val SpecularLightTeal = Color(0xFF00A38D)
@@ -50,12 +44,10 @@ object ColorTokens {
     val StatusErrorRed = Color(0xFFF87171)
     val StatusPendingAmber = Color(0xFFFBBF24)
 
-    // WCAG AA (>= 4.5:1) high-contrast ink tokens for light mode cards & badges
     val StatusSuccessTextLight = Color(0xFF15803D)
     val StatusPendingTextLight = Color(0xFFB45309)
     val StatusErrorTextLight = Color(0xFFB91C1C)
 
-    // Carrier Badge Tokens
     val CarrierJioFill = Color(0xFF0A2885)
     val CarrierAirtelFill = Color(0xFFE10600)
     val CarrierViText = Color(0xFFE60000)

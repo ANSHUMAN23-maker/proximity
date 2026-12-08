@@ -1,23 +1,20 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app
 
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import com.proximity.app.accessibility.UssdDialogReaderService
+import com.proximity.app.dependency.AppServicesProvider
+import com.proximity.app.dependency.KeepAccessibilityOnBackground
 import com.proximity.app.dependency.ServiceRegistry
-import com.proximity.app.features.qr.QrScannerActivity
-import com.proximity.app.ui.onboarding.OnboardingFlowActivity
 
-class AppCore : Application() {
+class AppCore : Application(), AppServicesProvider {
 
-    lateinit var services: ServiceRegistry
+    override lateinit var services: ServiceRegistry
         private set
 
     @Volatile
-    var isInForeground: Boolean = false
+    override var isInForeground: Boolean = false
         private set
 
     private var startedActivityCount = 0
@@ -40,8 +37,7 @@ class AppCore : Application() {
                 isInForeground = startedActivityCount > 0
                 if (startedActivityCount == 0 &&
                     !activity.isChangingConfigurations &&
-                    activity !is QrScannerActivity &&
-                    activity !is OnboardingFlowActivity &&
+                    activity !is KeepAccessibilityOnBackground &&
                     !services.paymentLifecycleManager.isUssdPaymentInFlight() &&
                     !UssdDialogReaderService.ussdPaymentActive
                 ) {

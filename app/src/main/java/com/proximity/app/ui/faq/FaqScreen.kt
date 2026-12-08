@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 Proximity
-
 package com.proximity.app.ui.faq
 
 import android.os.Bundle
@@ -55,8 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import com.proximity.app.AppCore
 import com.proximity.app.R
+import com.proximity.app.dependency.appServices
 import com.proximity.app.theme.AppTheme
 import com.proximity.app.theme.ColorTokens
 import com.proximity.app.theme.LocalAppVisuals
@@ -74,10 +71,10 @@ class FaqScreen : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val app = application as AppCore
+        val services = appServices()
 
         setContent {
-            val settings by app.services.preferencesStore.settingsFlow.collectAsState()
+            val settings by services.preferencesStore.settingsFlow.collectAsState()
             AppTheme(settings = settings) {
                 FaqContentView(onBack = { finish() })
             }
@@ -104,7 +101,7 @@ private val EXACT_16_FAQS = listOf(
     ),
     FaqEntry(
         question = "Is Proximity a bank or a wallet?",
-        answer = "No. Proximity is solely a payment aggregator. It does not hold your money or manage your bank account. Your money is always transferred from your bank through official channels."
+        answer = "No. Proximity is solely a client-side offline payment initiation utility. It does not hold your money or manage your bank account. Your money is always transferred from your bank through official channels."
     ),
     FaqEntry(
         question = "Which banks does Proximity support?",
